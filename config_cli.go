@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
 
 	"gitlab.yg-devworks.com/yves/jigger/internal/config"
@@ -104,7 +103,7 @@ func ecranConfig(fic *config.Fichier) int {
 		return 0
 	}
 	defer tty.Close()
-	lipgloss.SetColorProfile(termenv.NewOutput(tty.Out).Profile)
+	appliquerProfil(termenv.NewOutput(tty.Out).Profile)
 
 	modele := ui.NouvelleConfiguration(groupesConfig(fic))
 	prog := tea.NewProgram(modele, tea.WithInput(tty.In), tea.WithOutput(tty.Out), tea.WithAltScreen())

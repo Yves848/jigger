@@ -14,6 +14,21 @@ lives in the git history.
 The popup, redrawn. It shows up at every keystroke, so it now takes three lines less and
 shouts less, and it stays readable in terminals that only speak 16 colors.
 
+### Added
+
+- **A popup in your terminal's colors: `JIGGER_THEME=terminal`** (or `theme = terminal` in
+  `jigger config`). The default `jigger` theme keeps its dark panel, which is what keeps
+  its fixed colors readable everywhere — and what pops a dark slab under every keystroke
+  on a light theme. `terminal` drops the panel and the fixed colors on every terminal, 24
+  bits included: your default text, faint for secondary text, and your theme's yellow,
+  magenta, green and cyan for ◆, ▣, ● and the accent. The current line has no band then:
+  the `▌` marker carries the state, faint at rest, cyan with the name in bold when the
+  popup has the keyboard. The binary reads the setting on every call, so the full-screen
+  picker, the disambiguation and elevation prompts, the paged view and the settings
+  screen follow too, and a change shows at the next keystroke. Under zsh, a
+  `JIGGER_THEME=terminal` set before the `source` without `export` is exported by the
+  plugin.
+
 ### Changed
 
 - **Title and keys live in the borders.** `╭─ brew install ──── 3/18 ─╮` on top,
@@ -50,7 +65,8 @@ shouts less, and it stays readable in terminals that only speak 16 colors.
   keys were cyan on cyan, which made them invisible in Catppuccin, and the current line at
   rest was unreadable. Formulas turned bright red. The palette now picks its 16-color
   indices: no panel background, the theme's default text, faint for secondary text,
-  yellow ◆, magenta ▣, green ●.
+  yellow ◆, magenta ▣, green ●. The current line's marker is faint at rest, as is the
+  bullet in front of subcommands and options, so that focus shows without a band.
 - **No color at all.** With `TERM=dumb`, nothing marked the line ⏎ would run; the `▌`
   marker now does. Both plugins honor `NO_COLOR`.
 - **`⏎` no longer picks for you on an empty word.** Without focus, `brew uninstall ␣⏎`

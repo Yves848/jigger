@@ -193,6 +193,7 @@ var catalogue = map[string][nbLangues]string{
 	"cfg.pager":        {"paged view for long listings", "vue paginée pour les longues listes"},
 	"cfg.lang":         {"message language: en or fr", "langue des messages : en ou fr"},
 	"cfg.cache_dir":    {"where the catalogs are cached", "où les catalogues sont mis en cache"},
+	"cfg.theme":        {"popup colors: jigger or terminal", "couleurs du popup : jigger ou terminal"},
 	"cfg.live":         {"popup that follows your typing", "popup qui suit la frappe"},
 	"cfg.rows":         {"candidates shown at once", "candidats affichés à la fois"},
 	"cfg.key":          {"insertion key", "touche d'insertion"},
@@ -220,6 +221,7 @@ var catalogue = map[string][nbLangues]string{
 	"cfg.aide_commands":   {"spaces or commas; this REPLACES the list, it does not add to it", "espaces ou virgules ; la liste est REMPLACÉE, pas complétée"},
 	"cfg.aide_secondes":   {"in seconds — 1800 is 30 minutes", "en secondes — 1800 vaut 30 minutes"},
 	"cfg.aide_bin":        {"a name found in PATH, or an absolute path to a local build", "un nom trouvé dans le PATH, ou un chemin absolu vers une compilation locale"},
+	"cfg.aide_theme":      {"jigger: dark panel · terminal: your theme's colors, light ones included", "jigger : panneau sombre · terminal : couleurs de ton thème, clair compris"},
 	"cfg.aide_duree":      {"Go duration: 30m, 6h, 24h, 168h (one week)", "durée Go : 30m, 6h, 24h, 168h (une semaine)"},
 
 	"cfg.title":      {"jigger — settings", "jigger — réglages"},

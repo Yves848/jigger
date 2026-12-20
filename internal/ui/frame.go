@@ -201,6 +201,10 @@ func (f Frame) compteur() string {
 // 1,4:1 dans Catppuccin et se confond avec le fond dans Solarized. On demande alors au
 // terminal d'atténuer sa propre couleur de texte, ce qui marche sur thème clair comme
 // sombre.
+//
+// Elle suit le thème autant que le profil : le thème « terminal » est servi par le profil
+// ANSI, quel que soit le terminal (cf. Profil). Interroger le profil effectif suffit donc,
+// et c'est ce qui évite une seconde variable globale à tenir d'accord avec la première.
 func estompe(s lipgloss.Style) lipgloss.Style {
 	if lipgloss.ColorProfile() == termenv.ANSI {
 		return s.Faint(true)
@@ -287,12 +291,18 @@ func (f Frame) renderRow(it complete.Item, selected bool, avecPM bool) string {
 	// Au repos, bande ardoise et marqueur éteint ; au focus, bande teal, marqueur vif et nom
 	// en gras : c'est la convention des listes du système, sélection grisée tant que le
 	// contrôle n'a pas le focus, colorée dès qu'il l'a.
+	//
+	// En 16 couleurs, et donc sous le thème « terminal » (#201), il n'y a pas de bande : ni
+	// sepCl ni bandeVive n'y ont d'index, un fond imposé étant précisément ce que ce thème
+	// retire. Le marqueur porte alors seul l'état, par des attributs qui ne dépendent pas
+	// du thème : estompé au repos (`estompe`, sans effet en 24 bits et en 256 couleurs, où
+	// muted l'éteint déjà), cyan au focus, avec le nom en gras.
 	fond, nom, ver := base, nameStyle, estompe(verStylePkg)
 	marque := pad(1)
 	if selected {
 		fond = lipgloss.NewStyle().Background(sepCl)
 		nom, ver = fond.Foreground(fg), fond.Foreground(fg)
-		marque = fond.Foreground(muted).Render("▌")
+		marque = estompe(fond.Foreground(muted)).Render("▌")
 		if f.Focused {
 			fond = lipgloss.NewStyle().Background(bandeVive)
 			nom, ver = fond.Foreground(ink).Bold(true), fond.Foreground(fg)
@@ -346,7 +356,9 @@ func couleur(badge string) lipgloss.Style {
 	case pm.BadgeCask, pm.BadgeOther, pm.BadgeAUR:
 		return caskStyle
 	}
-	return bulletStyle
+	// La puce est discrète : en 16 couleurs, muted n'a pas d'index, c'est donc Faint qui
+	// l'éteint (cf. estompe).
+	return estompe(bulletStyle)
 }
 
 // footer rend les rappels de touches qui tiennent dans `largeur`, par éléments entiers :

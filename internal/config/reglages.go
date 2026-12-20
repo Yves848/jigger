@@ -86,6 +86,14 @@ var Declares = []Reglage{
 		Choix: []string{"", "en", "fr"}, Ferme: true},
 	{Cle: "cache_dir", CleI18n: "cfg.cache_dir", Portee: LesDeux, Type: TypeTexte, Defaut: "",
 		AideI18n: "cfg.aide_cache_dir"},
+	// Les couleurs du popup (#201) : « jigger », son panneau sombre, ou « terminal », celles
+	// du thème de l'utilisateur. Lu par le binaire à chaque appel (config.Choisi), et non
+	// passé par les greffons : un drapeau `--theme` aurait fait disparaître le popup en
+	// silence avec un binaire plus ancien qui ne le connaît pas, et n'aurait atteint ni le
+	// sélecteur plein écran, ni la désambiguïsation, ni l'élévation. Les valeurs sont
+	// celles de ui.ThemeJigger et ui.ThemeTerminal (TestThemesDeclaresConnusDuRendu).
+	{Cle: "theme", CleI18n: "cfg.theme", Portee: Binaire, Type: TypeTexte, Defaut: "jigger",
+		Choix: []string{"jigger", "terminal"}, Ferme: true, AideI18n: "cfg.aide_theme"},
 
 	// ── Ce qui prend effet au prochain shell ────────────────────────────────────────
 	{Cle: "live", CleI18n: "cfg.live", Portee: LesDeux, Type: TypeBooleen, Defaut: "1"},

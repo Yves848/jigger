@@ -81,7 +81,7 @@ cadre (ADR-0006) — pas de boîte vide qui clignote quand `~/.ssh/config` n'exi
 ## Documentation
 
 Tout vit sous `docs/` **dans ce dépôt** (le coffre Obsidian y accède par lien symbolique —
-n'écrire jamais dans le coffre) : `adr/` (11 décisions, à lire avant de toucher un contrat),
+n'écrire jamais dans le coffre) : `adr/` (12 décisions, à lire avant de toucher un contrat),
 `plans/`, `specs/` (pas `docs/superpowers/`), `historique/AAAA-MM-JJ.md` (journal, skill
 `historiser`), `architecture/`, `fr/` (versions françaises des guides). README et guides sont
 bilingues ; les bannières « jigger X.Y.Z » (README ×2, guides ×2, site ×2) suivent `var version`

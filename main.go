@@ -39,6 +39,7 @@ import (
 	"github.com/muesli/termenv"
 
 	"gitlab.yg-devworks.com/yves/jigger/internal/complete"
+	"gitlab.yg-devworks.com/yves/jigger/internal/config"
 	"gitlab.yg-devworks.com/yves/jigger/internal/elevate"
 	"gitlab.yg-devworks.com/yves/jigger/internal/facade"
 	"gitlab.yg-devworks.com/yves/jigger/internal/i18n"
@@ -275,7 +276,7 @@ func demanderElevation(r *facade.Rejeu) bool {
 		oui = i18n.T("elev.retry_sudo")
 	}
 
-	lipgloss.SetColorProfile(termenv.NewOutput(tty.Out).Profile)
+	appliquerProfil(termenv.NewOutput(tty.Out).Profile)
 	model := ui.New(i18n.T("elev.title"), complete.Result{Items: []complete.Item{
 		{Name: i18n.T("popup.cancel")},
 		{Name: oui},
@@ -331,7 +332,7 @@ func afficherPagine(verbe pm.Verb, rows []pm.Package, o optsCLI) bool {
 	defer tty.Close()
 
 	entete, cellules := facade.Colonnes(rows)
-	lipgloss.SetColorProfile(termenv.NewOutput(tty.Out).Profile)
+	appliquerProfil(termenv.NewOutput(tty.Out).Profile)
 
 	modele := ui.NouveauTableau(string(verbe), entete, cellules)
 	prog := tea.NewProgram(modele,
@@ -404,7 +405,7 @@ func trancher(amb *facade.Ambiguite) (string, bool) {
 	}
 	defer tty.Close()
 
-	lipgloss.SetColorProfile(termenv.NewOutput(tty.Out).Profile)
+	appliquerProfil(termenv.NewOutput(tty.Out).Profile)
 	titre := i18n.Tf("popup.ambiguous_title", amb.Nom, len(amb.Candidats))
 	model := ui.New(titre, complete.Result{Executable: true, Items: items})
 	// Pied propre à la désambiguïsation : on choisit un gestionnaire, on n'insère ni
@@ -552,7 +553,7 @@ func runRender(args []string) int {
 		return 2
 	}
 
-	lipgloss.SetColorProfile(colorProfile(*color))
+	appliquerProfil(colorProfile(*color))
 
 	res := complete.CompleteAvec(*line, *regex)
 
@@ -670,6 +671,21 @@ func etatVide(res complete.Result, regex bool) (string, []ui.Key) {
 	return i18n.Tf("popup.nomatch", res.Word), retour
 }
 
+// appliquerProfil fixe le profil de couleur du rendu : ce que vaut le terminal, plafonné
+// par le thème retenu (ui.Profil). C'est le SEUL appel à lipgloss.SetColorProfile du
+// binaire — TestAucunPointDEntreeNEchappeAuTheme y veille : un point d'entrée qui fixerait
+// son profil lui-même dessinerait le panneau sombre sous le thème « terminal », sans que
+// rien ne le dise.
+//
+// Le thème est lu ici, par le binaire, à chaque appel — environnement, puis fichier —, et
+// non reçu des greffons par un drapeau. Un `--theme` qu'un binaire plus ancien ne connaît
+// pas ferait échouer `render` : le greffon, qui jette stderr et traite l'échec comme « rien
+// à afficher », ferait disparaître le popup sans un mot. L'environnement, lui, est ignoré
+// d'un binaire qui ne le lit pas : le popup y reste sombre, mais il reste.
+func appliquerProfil(terminal termenv.Profile) {
+	lipgloss.SetColorProfile(ui.Profil(config.Choisi("theme"), terminal))
+}
+
 // colorProfile traduit --color. La sortie de `render` est toujours capturée par le
 // widget : lipgloss n'a donc aucun moyen de deviner ce que vaut le terminal, et rendrait
 // tout en gris. C'est le shell — qui, lui, connaît $COLORTERM et $TERM — qui tranche ;
@@ -720,7 +736,7 @@ func runPick(line string) int {
 
 	// stdout est capturé par le widget → lipgloss croirait à un pipe sans couleur.
 	// On fixe le profil couleur d'après le vrai terminal (le TTY).
-	lipgloss.SetColorProfile(termenv.NewOutput(tty.Out).Profile)
+	appliquerProfil(termenv.NewOutput(tty.Out).Profile)
 
 	model := ui.New(res.Title(), res)
 	// Popup « classique » : rendu inline, SOUS la ligne de commande — qui reste
@@ -754,7 +770,7 @@ func runPick(line string) int {
 // installer le widget), avec le gestionnaire de la plateforme. stdout est ici un vrai
 // terminal → couleurs détectées.
 func runDemo() {
-	lipgloss.SetColorProfile(termenv.TrueColor) // aperçu toujours coloré
+	appliquerProfil(termenv.TrueColor) // aperçu toujours coloré — dans le thème retenu
 
 	titre, items := apercu(managers.Default().Cmd())
 	fmt.Println(ui.New(titre, complete.Result{Executable: true, Items: items}).View())

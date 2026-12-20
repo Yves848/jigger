@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"gitlab.yg-devworks.com/yves/jigger/internal/complete"
+	"gitlab.yg-devworks.com/yves/jigger/internal/config"
 	"gitlab.yg-devworks.com/yves/jigger/internal/i18n"
 	"gitlab.yg-devworks.com/yves/jigger/internal/managers"
 	"gitlab.yg-devworks.com/yves/jigger/internal/pm"
@@ -445,5 +446,108 @@ func TestEtatVide(t *testing.T) {
 		case c.touche != "" && (len(touches) != 1 || touches[0].Key != "^R" || touches[0].Label != c.touche):
 			t.Errorf("%s : touches %v, attendu ^R %s", c.nom, touches, c.touche)
 		}
+	}
+}
+
+// isolerConfiguration fait lire au binaire un fichier de configuration à soi, et neutralise
+// JIGGER_THEME : le verdict ne doit rien devoir au shell qui lance `go test` (#186).
+func isolerConfiguration(t *testing.T, contenu string) {
+	t.Helper()
+	t.Setenv("JIGGER_THEME", "")
+	chemin := filepath.Join(t.TempDir(), "config")
+	if err := os.WriteFile(chemin, []byte(contenu), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("JIGGER_CONFIG", chemin)
+	config.Recharger()
+	t.Cleanup(config.Recharger)
+}
+
+// rendreSSH rend le popup d'une ligne ssh, sur un ~/.ssh/config fabriqué : le seul
+// fournisseur dont les candidats ne dépendent pas de la machine.
+func rendreSSH(t *testing.T, couleur string) string {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	if err := os.MkdirAll(filepath.Join(home, ".ssh"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cfg := filepath.Join(home, ".ssh", "config")
+	if err := os.WriteFile(cfg, []byte("Host serveur\n    HostName 10.0.0.1\nHost autre\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return capturerStdout(t, func() {
+		runRender([]string{"--line", "ssh ", "--color", couleur, "--focus=true"})
+	})
+}
+
+var couleurFigee = regexp.MustCompile(`\x1b\[[0-9;]*[34]8;[25];`)
+
+// Le thème « terminal » atteint le popup par l'environnement comme par le fichier (#201).
+// Le cas par défaut est rejoué d'abord : sans lui, un rendu qui aurait perdu toute
+// couleur passerait le test pour une bonne raison qu'il n'a pas.
+func TestRenderSuitLeTheme(t *testing.T) {
+	isolerConfiguration(t, "")
+	if !couleurFigee.MatchString(rendreSSH(t, "truecolor")) {
+		t.Fatal("thème par défaut : le panneau sombre et ses couleurs figées devraient être là")
+	}
+
+	t.Setenv("JIGGER_THEME", "terminal")
+	if s := rendreSSH(t, "truecolor"); couleurFigee.MatchString(s) {
+		t.Errorf("JIGGER_THEME=terminal : couleur figée dans le rendu\n%q", s)
+	}
+
+	isolerConfiguration(t, "theme = terminal\n")
+	if s := rendreSSH(t, "truecolor"); couleurFigee.MatchString(s) {
+		t.Errorf("theme = terminal dans le fichier : couleur figée dans le rendu\n%q", s)
+	}
+}
+
+// L'aperçu montre ce que l'utilisateur verra : sous le thème « terminal », lui aussi perd
+// le panneau sombre. C'est un second point d'entrée, que rien ne relie à `render`.
+func TestDemoSuitLeTheme(t *testing.T) {
+	isolerConfiguration(t, "theme = terminal\n")
+	if s := capturerStdout(t, runDemo); couleurFigee.MatchString(s) {
+		t.Errorf("jigger demo sous le thème terminal : couleur figée\n%q", s)
+	}
+}
+
+// Chaque point d'entrée qui dessine — popup, sélecteur, désambiguïsation, élévation, vue
+// paginée, écran de configuration, aperçu — fixe son profil par appliquerProfil, qui y
+// mêle le thème. Un SetColorProfile direct échapperait au thème sans que rien ne le dise :
+// les points d'entrée qui ont besoin d'un terminal ne s'éprouvent pas ici, c'est donc le
+// source qu'on interroge.
+func TestAucunPointDEntreeNEchappeAuTheme(t *testing.T) {
+	for _, fichier := range []string{"main.go", "config_cli.go"} {
+		src, err := os.ReadFile(fichier)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := strings.Count(string(src), "lipgloss.SetColorProfile(")
+		if fichier == "main.go" {
+			n-- // celui d'appliquerProfil lui-même
+		}
+		if n != 0 {
+			t.Errorf("%s : %d appel(s) à lipgloss.SetColorProfile hors d'appliquerProfil", fichier, n)
+		}
+	}
+}
+
+// Le réglage déclaré (internal/config) et le rendu (internal/ui) parlent des mêmes thèmes.
+// Les deux paquets ne se connaissent pas ; sans ce test, renommer une constante d'un côté
+// laisserait l'écran de configuration proposer une valeur que le rendu ne reconnaît plus
+// — sans effet, et sans erreur, puisqu'un thème inconnu vaut le défaut.
+func TestThemesDeclaresConnusDuRendu(t *testing.T) {
+	r, ok := config.Trouver("theme")
+	if !ok {
+		t.Fatal("le réglage theme n'est pas déclaré")
+	}
+	if r.Defaut != ui.ThemeJigger {
+		t.Errorf("défaut déclaré %q, attendu %q", r.Defaut, ui.ThemeJigger)
+	}
+	attendus := []string{ui.ThemeJigger, ui.ThemeTerminal}
+	if !r.Ferme || strings.Join(r.Choix, ",") != strings.Join(attendus, ",") {
+		t.Errorf("choix déclarés %q (fermé=%v), attendu %q, liste fermée", r.Choix, r.Ferme, attendus)
 	}
 }

@@ -196,6 +196,7 @@ JIGGER_LIVE=0     # désactive le popup vivant : ⇥ ouvre le sélecteur plein �
 JIGGER_ROWS=12    # candidats affichés (défaut 8 ; réduit si le terminal est court)
 JIGGER_KEY='^ '   # touche d'insertion (défaut Tab)
 JIGGER_LANG=fr    # langue des messages : en ou fr
+JIGGER_THEME=terminal  # popup aux couleurs de ton thème (thèmes clairs) ; défaut : jigger
 JIGGER_COMMANDS='brew pacman ssh'  # commandes qui déclenchent le popup (défaut
                              # 'brew ssh scp sftp' ; jigger et jg s'y ajoutent
                              # toujours). C'est par là qu'on éteint le sélecteur SSH.
@@ -206,6 +207,7 @@ $env:JIGGER_LIVE = '0'
 $env:JIGGER_ROWS = '12'
 $env:JIGGER_KEY  = 'Ctrl+Spacebar'   # noms de touches PSReadLine
 $env:JIGGER_LANG = 'fr'              # langue des messages : en ou fr
+$env:JIGGER_THEME = 'terminal'       # popup aux couleurs de ton thème (thèmes clairs)
 $env:JIGGER_COMMANDS = 'winget,scoop,ssh,scp,sftp'  # commandes qui déclenchent le popup
                                                      # (jigger et jg s'y ajoutent toujours)
 $env:JIGGER_KEYS_EXTRA = 'éèçàù'           # touches à relayer en plus des ASCII
