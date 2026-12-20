@@ -189,6 +189,17 @@ jigger_type() {
   print -r -- $out
 }
 
+# _jigger_un_installeur dit si la façade a, sur cette machine, un gestionnaire qui sait
+# installer : brew, ou yay — pacman seul ne fait que lire (ADR-0007), et sa façade n'a pas
+# de verbe « install ». Même détection que le binaire (brew.Path, pacman.Path : chemins
+# connus, puis PATH) — et surtout PAS le binaire lui-même : un jigger qui ne verrait plus
+# ses gestionnaires ferait alors sauter les assertions qui en dépendent, au lieu de les
+# faire échouer.
+_jigger_un_installeur() {
+  [[ -e /opt/homebrew/bin/brew || -e /usr/local/bin/brew || -e /usr/bin/yay ]] && return 0
+  (( $+commands[brew] || $+commands[yay] ))
+}
+
 # visible retire les séquences ANSI : les assertions portent sur ce que l'œil verrait.
 visible() {
   # setopt local : `emulate -L zsh` (en tête de script) rend les fonctions définies
@@ -298,7 +309,14 @@ suite() {
   # ligne n'est pas exécutée. C'est ce nom-là que le widget doit reconnaître.
   out=$(visible "$(jigger_type 'jg inst')")
   check "cadre affiché"                 "$out" '╭─'
-  check "candidat install"              "$out" 'install'
+  # « install » n'existe que si la façade a un gestionnaire qui installe : sans brew ni yay
+  # (une Fedora, une Arch sans yay), elle n'a pas ce verbe, et c'est juste (#203). Le
+  # cadre, lui, doit s'armer partout — l'assertion ci-dessus se joue donc toujours.
+  if _jigger_un_installeur; then
+    check "candidat install"            "$out" 'install'
+  else
+    print -r -- "  skip ni brew ni yay sur cette machine — « candidat install » non joué"
+  fi
 
   print -r -- "→ ⇥ insère le candidat courant"
   out=$(visible "$(jigger_type $'brew u\t\n')")
