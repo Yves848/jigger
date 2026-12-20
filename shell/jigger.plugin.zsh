@@ -38,6 +38,14 @@
 # servirait à rien. Silencieux si le binaire est absent ou trop ancien.
 eval "$(command "$JIGGER_BIN" config --export 2>/dev/null)"
 
+# Le thème du popup (#201) est lu par le binaire, pas par le greffon : environnement, puis
+# fichier, à chaque appel. Un `JIGGER_THEME=terminal` posé avant le source comme les autres
+# réglages, sans export, ne lui parviendrait pas — le popup resterait sombre sans un mot.
+# D'où l'export, comme pour JIGGER_LANG plus bas. Garde ${…-} : `setopt nounset` existe.
+if [[ -n ${JIGGER_THEME-} ]]; then
+  export JIGGER_THEME
+fi
+
 # Popup vivant. JIGGER_LIVE=0 revient au comportement « Tab seulement » — utile pour
 # isoler un conflit avec un autre plugin de ligne d'édition.
 : "${JIGGER_LIVE:=1}"

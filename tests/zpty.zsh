@@ -24,7 +24,8 @@ local bin=$root/jigger
 # les plus répandus, et ceux avec lesquels le popup a le plus de chances de se marcher
 # dessus (ils enrobent des widgets et écrivent eux aussi sous le prompt).
 _jigger_rc() {
-  local rc=$1
+  # $2 : des lignes à placer juste avant le `source`, là où l'utilisateur pose ses réglages.
+  local rc=$1 avant=${2:-}
   local extra=''
   if (( ${JIGGER_TEST_PLUGINS:-0} )); then
     local as=/opt/homebrew/share/zsh-autosuggestions/zsh-autosuggestions.zsh
@@ -47,6 +48,7 @@ KEYTIMEOUT=100
 # Stub : la ligne réellement exécutée est la seule chose observable de façon fiable
 # (zsh réécrit la ligne en incrémental, le texte complet n'apparaît jamais dans le flux).
 brew() { print -r -- "CMD:[\$*]" }
+$avant
 source $root/shell/jigger.plugin.zsh
 $extra
 RC
@@ -189,6 +191,17 @@ jigger_type() {
   print -r -- $out
 }
 
+# _jigger_un_installeur dit si la façade a, sur cette machine, un gestionnaire qui sait
+# installer : brew, ou yay — pacman seul ne fait que lire (ADR-0007), et sa façade n'a pas
+# de verbe « install ». Même détection que le binaire (brew.Path, pacman.Path : chemins
+# connus, puis PATH) — et surtout PAS le binaire lui-même : un jigger qui ne verrait plus
+# ses gestionnaires ferait alors sauter les assertions qui en dépendent, au lieu de les
+# faire échouer.
+_jigger_un_installeur() {
+  [[ -e /opt/homebrew/bin/brew || -e /usr/local/bin/brew || -e /usr/bin/yay ]] && return 0
+  (( $+commands[brew] || $+commands[yay] ))
+}
+
 # visible retire les séquences ANSI : les assertions portent sur ce que l'œil verrait.
 visible() {
   # setopt local : `emulate -L zsh` (en tête de script) rend les fonctions définies
@@ -281,6 +294,25 @@ suite() {
   check "en-tête du contexte"           "$out" '╭─ brew'
   check "candidat install"              "$out" 'install'
 
+  print -r -- "→ JIGGER_THEME=terminal, posé sans export avant le source, atteint le popup"
+  # C'est la forme que la documentation donne pour tous les réglages (JIGGER_ROWS=12 avant
+  # le source). Le greffon lit les siens lui-même ; celui-ci, c'est le binaire qui le lit
+  # (#201) — et une variable de shell non exportée ne lui parvient pas. Le cas par défaut
+  # est joué d'abord : sans panneau sombre là, son absence ensuite ne prouverait rien. Les
+  # deux rc neutralisent l'environnement et le fichier de configuration de qui lance les
+  # tests, pour que le défaut soit bien le défaut.
+  local theme_rc=${TMPDIR:-/tmp}/jigger-zpty-theme.zsh
+  local neutre="unset JIGGER_THEME; export JIGGER_CONFIG=${TMPDIR:-/tmp}/jigger-zpty-config-absente"
+  _jigger_rc $theme_rc "$neutre"
+  out=$(jigger_type 'brew u' $theme_rc)
+  check "thème par défaut : panneau sombre (fond 24 bits)" "$out" $'\e[48;2;'
+  _jigger_rc $theme_rc "$neutre"$'\n'"JIGGER_THEME=terminal"
+  out=$(jigger_type 'brew u' $theme_rc)
+  check "thème terminal : cadre affiché"                  "$(visible "$out")" '╭─ brew'
+  check "thème terminal : aucun fond 24 bits"             "$out" $'48;2;' non
+  check "thème terminal : aucune couleur figée"           "$out" $'38;2;' non
+  rm -f $theme_rc
+
   print -r -- "→ le popup s'affiche même quand le prompt est en bas de l'écran"
   # Le cas ordinaire d'un terminal en usage : il n'y a rien sous le prompt. Tant que le
   # greffon refusait de faire la place, le cadre ne s'affichait alors jamais — et le
@@ -298,7 +330,14 @@ suite() {
   # ligne n'est pas exécutée. C'est ce nom-là que le widget doit reconnaître.
   out=$(visible "$(jigger_type 'jg inst')")
   check "cadre affiché"                 "$out" '╭─'
-  check "candidat install"              "$out" 'install'
+  # « install » n'existe que si la façade a un gestionnaire qui installe : sans brew ni yay
+  # (une Fedora, une Arch sans yay), elle n'a pas ce verbe, et c'est juste (#203). Le
+  # cadre, lui, doit s'armer partout — l'assertion ci-dessus se joue donc toujours.
+  if _jigger_un_installeur; then
+    check "candidat install"            "$out" 'install'
+  else
+    print -r -- "  skip ni brew ni yay sur cette machine — « candidat install » non joué"
+  fi
 
   print -r -- "→ ⇥ insère le candidat courant"
   out=$(visible "$(jigger_type $'brew u\t\n')")

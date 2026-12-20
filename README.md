@@ -195,6 +195,7 @@ JIGGER_LIVE=0     # disables the live popup: ⇥ opens the full-screen picker
 JIGGER_ROWS=12    # candidates shown (default 8; reduced if the terminal is short)
 JIGGER_KEY='^ '   # insertion key (default Tab)
 JIGGER_LANG=fr    # message language: en or fr
+JIGGER_THEME=terminal  # popup in your theme's colors (light themes); default: jigger
 JIGGER_COMMANDS='brew pacman ssh'  # commands that trigger the popup (default
                              # 'brew ssh scp sftp'; jigger and jg are always added).
                              # This is how you turn the SSH picker off.
@@ -205,6 +206,7 @@ $env:JIGGER_LIVE = '0'
 $env:JIGGER_ROWS = '12'
 $env:JIGGER_KEY  = 'Ctrl+Spacebar'   # PSReadLine key names
 $env:JIGGER_LANG = 'fr'              # message language: en or fr
+$env:JIGGER_THEME = 'terminal'       # popup in your theme's colors (light themes)
 $env:JIGGER_COMMANDS = 'winget,scoop,ssh,scp,sftp'  # commands that trigger the popup
                                                      # (jigger and jg are always added)
 $env:JIGGER_KEYS_EXTRA = 'éèçàù'           # keys to relay in addition to ASCII

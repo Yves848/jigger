@@ -170,7 +170,7 @@ func TestDeclarationsCoherentes(t *testing.T) {
 			t.Errorf("%q n'a pas de libellé traduit", r.Cle)
 		}
 	}
-	for _, attendu := range []string{"live", "rows", "key", "lang", "pager", "bin"} {
+	for _, attendu := range []string{"live", "rows", "key", "lang", "pager", "bin", "theme"} {
 		if !vues[attendu] {
 			t.Errorf("%q devrait être déclaré", attendu)
 		}
