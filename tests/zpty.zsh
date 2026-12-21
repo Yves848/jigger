@@ -580,6 +580,40 @@ FINCAS
             print \$a\$b\$c" 2>/dev/null)
   check "verdict negatif borne a la ligne, binaire repris a la suivante" "$rejoue" '110'
 
+  print -r -- "→ le greffon se charge et sert sous « setopt nounset » (#205)"
+  # Sous nounset, lire une variable absente est une erreur : au chargement, elle interrompt
+  # le `source` et le greffon n'est pas installé du tout ; à la frappe, elle s'écrit
+  # au milieu de la ligne en cours. `env -i` ôte les variables que la machine de test
+  # aurait posées, sans quoi une référence nue passerait inaperçue.
+  local mode
+  for mode in 0 1; do
+    arme=$(env -i HOME=$HOME PATH=$root:/usr/bin:/bin JIGGER_PROMPT=$mode zsh -f -c \
+           "setopt nounset
+            source $root/shell/jigger.plugin.zsh; r=\$?
+            print \"rc=\$r widget=\${+widgets[_jigger_widget]} precmd=\${+functions[_jigger_precmd]}\"" 2>&1)
+    check "chargement complet (JIGGER_PROMPT=$mode)" "$arme" 'rc=0 widget=1 precmd=1'
+    check "chargement sans erreur (JIGGER_PROMPT=$mode)" "$arme" 'parameter not set' non
+  done
+
+  # Le profil couleur se décide à chaque rendu, sur trois variables que rien ne garantit.
+  # TERM ne peut pas manquer dans un pseudo-terminal : la fonction est appelée seule.
+  arme=$(env -i HOME=$HOME PATH=$root:/usr/bin:/bin zsh -f -c \
+         "source $root/shell/jigger.plugin.zsh
+          unset NO_COLOR COLORTERM TERM; setopt nounset
+          print \"profil=\$(_jigger_color)\"" 2>&1)
+  check "profil couleur sans NO_COLOR, COLORTERM ni TERM" "$arme" 'profil=16'
+  check "… et sans erreur"              "$arme" 'parameter not set' non
+
+  # Et à la frappe : le chargement ne lit pas ce que lisent les widgets. Le rc retire ce
+  # que le greffon consulte sans le poser lui-même.
+  local nounset_rc=${TMPDIR:-/tmp}/jigger-zpty-nounset.zsh
+  _jigger_rc $nounset_rc "unset NO_COLOR COLORTERM JIGGER_CACHE_DIR JIGGER_THEME; setopt nounset"
+  out=$(visible "$(jigger_type $'brew u\e[B\t\n' $nounset_rc)")
+  check "nounset : cadre affiché"       "$out" '╭─ brew'
+  check "nounset : ↓ puis ⇥ insèrent"   "$out" 'CMD:[upgrade]'
+  check "nounset : aucune erreur à la frappe" "$out" 'parameter not set' non
+  rm -f $nounset_rc
+
   print -r -- "→ l'insertion ne laisse pas traîner la suggestion de zsh-autosuggestions"
   # zsh-autosuggestions garde sa proposition dans POSTDISPLAY et ne la recalcule qu'aux
   # widgets qu'il enveloppe. Les nôtres n'en sont pas : sans effacement explicite, la

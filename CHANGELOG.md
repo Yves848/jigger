@@ -76,6 +76,10 @@ shouts less, and it stays readable in terminals that only speak 16 colors.
   now goes as typed. `↓` then `⏎`, or `⇥`, still pick the current candidate. `render`
   says so in a new `enter=` metadata field, which both plugins read. An older binary
   doesn't emit it, and the plugins keep the previous behavior.
+- **The zsh plugin loads under `setopt nounset`.** A bare `$JIGGER_CACHE_DIR` aborted the
+  `source`: one error line, and no popup, no keys, nothing installed. Three more bare
+  references (`NO_COLOR`, `COLORTERM`, `TERM`) only showed while typing, as an error
+  written over the command line.
 
 ## [v0.22.1] — 2026-09-07
 

@@ -258,7 +258,7 @@ typeset -g _jigger_accept_widget=''                    # ce que ⏎ faisait
 # XDG_CACHE_HOME. `jigger prompt --path` donnerait le chemin exact, mais l'interroger
 # coûterait un fork, et ce greffon en refuse un au chargement du shell.
 _jigger_cache_dir() {
-  [[ -n $JIGGER_CACHE_DIR ]] && return
+  [[ -n ${JIGGER_CACHE_DIR-} ]] && return
   if [[ $OSTYPE == darwin* ]]; then
     typeset -g JIGGER_CACHE_DIR="$HOME/Library/Caches/jigger"
   else
@@ -310,11 +310,11 @@ _jigger_is_watched() {
 # donc le shell, qui connaît $COLORTERM et $TERM, qui tranche.
 _jigger_color() {
   # NO_COLOR (no-color.org) : le marqueur ▌ suffit à désigner la ligne courante sans couleur.
-  if [[ -n $NO_COLOR ]]; then print -r -- never; return; fi
-  case $COLORTERM in
+  if [[ -n ${NO_COLOR-} ]]; then print -r -- never; return; fi
+  case ${COLORTERM-} in
     (*truecolor*|*24bit*) print -r -- truecolor; return ;;
   esac
-  case $TERM in
+  case ${TERM-} in
     (*256color*) print -r -- 256 ;;
     (dumb)       print -r -- never ;;
     (*)          print -r -- 16 ;;
