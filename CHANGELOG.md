@@ -61,6 +61,15 @@ shouts less, and it stays readable in terminals that only speak 16 colors.
 
 ### Fixed
 
+- **zsh: settings read by the binary now reach it without `export`.** The guides say to
+  write `JIGGER_PAGER=0` before the `source`, and that did nothing: a shell variable stops
+  at the shell, so `jg list` still paged. `JIGGER_CACHE_DIR=/x` was worse, since the plugin
+  read `/x` while the binary wrote to the default location. The plugin now exports every
+  setting the binary reads (`JIGGER_PAGER`, `JIGGER_CACHE_DIR`, `JIGGER_THEME`, the cache
+  lifetimes…) when you have set it. The list comes from the binary's own declarations,
+  through `jigger config --export`, so the next setting is covered too. For the settings
+  read on both sides (`JIGGER_CACHE_DIR`, `JIGGER_LANG`, `JIGGER_LIVE`), what you set in the
+  shell also wins over the configuration file, as documented.
 - **16-color terminals** (`TERM=xterm` over SSH, `screen`, the Linux console). Footer
   keys were cyan on cyan, which made them invisible in Catppuccin, and the current line at
   rest was unreadable. Formulas turned bright red. The palette now picks its 16-color

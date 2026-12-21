@@ -34,21 +34,34 @@
 # fichier, il demande. L'export n'émet que ce que le fichier a fixé — jamais un défaut,
 # jamais ce qui vient déjà de l'environnement, qui garde le dernier mot.
 #
+# Il transmet aussi au binaire les réglages que lui lit — JIGGER_PAGER, JIGGER_CACHE_DIR,
+# JIGGER_THEME, les durées de cache… — quand ils sont posés sans `export` avant le source,
+# comme les guides le disent : une variable de shell n'atteint pas un processus fils (#204).
+# La liste vient des déclarations du binaire ; il n'y a rien à ajouter ici pour le prochain.
+#
 # Placé AVANT les défauts ci-dessous : sans quoi ils gagneraient, et le fichier ne
 # servirait à rien. Silencieux si le binaire est absent ou trop ancien.
+#
+# Au rechargement (`source ~/.zshrc`), les valeurs que le greffon avait posées lui-même
+# sont d'abord retirées : rien ne les distinguerait sinon d'un choix de l'utilisateur, et
+# un défaut exporté l'emporterait pour de bon sur le fichier. Seuls les réglages lus des
+# deux côtés sont concernés ; une valeur changée depuis n'est pas la nôtre, on la garde.
+typeset -gA _jigger_poses
+() {
+  local nom
+  for nom in ${(k)_jigger_poses}; do
+    [[ ${(P)nom-} == "$_jigger_poses[$nom]" ]] && unset $nom
+  done
+  _jigger_poses=()
+}
 eval "$(command "$JIGGER_BIN" config --export 2>/dev/null)"
-
-# Le thème du popup (#201) est lu par le binaire, pas par le greffon : environnement, puis
-# fichier, à chaque appel. Un `JIGGER_THEME=terminal` posé avant le source comme les autres
-# réglages, sans export, ne lui parviendrait pas — le popup resterait sombre sans un mot.
-# D'où l'export, comme pour JIGGER_LANG plus bas. Garde ${…-} : `setopt nounset` existe.
-if [[ -n ${JIGGER_THEME-} ]]; then
-  export JIGGER_THEME
-fi
 
 # Popup vivant. JIGGER_LIVE=0 revient au comportement « Tab seulement » — utile pour
 # isoler un conflit avec un autre plugin de ligne d'édition.
-: "${JIGGER_LIVE:=1}"
+if [[ -z ${JIGGER_LIVE-} ]]; then
+  JIGGER_LIVE=1
+  _jigger_poses[JIGGER_LIVE]=1
+fi
 # Candidats affichés dans le popup vivant.
 : "${JIGGER_ROWS:=8}"
 # En dessous de cette largeur de terminal, le cadre n'a plus de sens : on n'affiche rien.
@@ -264,6 +277,7 @@ _jigger_cache_dir() {
   else
     typeset -g JIGGER_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/jigger"
   fi
+  _jigger_poses[JIGGER_CACHE_DIR]=$JIGGER_CACHE_DIR
 }
 _jigger_cache_dir
 
@@ -354,6 +368,14 @@ _jigger_fetch() {
   return 0
 }
 
+# _jigger_eteindre éteint le popup vivant pour CE shell. La variable cesse d'être exportée :
+# le terminal muet est celui-ci, pas ceux qu'on lancera d'ici (tmux, une autre fenêtre), où
+# le popup resterait éteint sans que rien ne dise pourquoi.
+_jigger_eteindre() {
+  typeset -g +x JIGGER_LIVE=0
+  _jigger_poses[JIGGER_LIVE]=0
+}
+
 # _jigger_row demande au terminal la ligne écran du curseur (DSR 6n) et la renvoie.
 # Vide si le terminal ne répond pas — on s'abstient alors d'afficher plutôt que de
 # dessiner à l'aveugle. Les octets lus qui ne font pas partie de la réponse sont des
@@ -381,7 +403,7 @@ _jigger_row() {
   # de deux essais, on éteint le popup vivant pour la session (⇥ reste disponible).
   (( _jigger_dsr_misses += 1 ))
   if (( _jigger_dsr_misses >= 2 )); then
-    JIGGER_LIVE=0
+    _jigger_eteindre
     _jigger_erase
   fi
   return 1

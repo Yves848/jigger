@@ -14,7 +14,7 @@ const (
 	PowerShell
 )
 
-// Export rend les lignes que le greffon évalue au chargement — une par réglage qu'il lit.
+// Export rend les lignes que le greffon évalue au chargement.
 //
 // Ce que cette fonction émet est un CONTRAT qui traverse deux langages de shell. Le projet
 // s'est déjà fait prendre par une apostrophe non échappée, qui tronquait des messages dans
@@ -22,30 +22,46 @@ const (
 // selon les règles de chaque shell, et la vérification se fait par **exécution** dans un
 // vrai zsh et un vrai pwsh, jamais par relecture (spec §4).
 //
-// N'émet que les réglages que le greffon lit : lui dicter `pager`, qu'il ignore, serait du
-// bruit — et une variable de plus dans son environnement.
+// Trois cas, selon qui lit le réglage :
+//
+//   - Greffon : la valeur du fichier, s'il en fixe une ;
+//   - Binaire : jamais de valeur — le binaire lit le fichier lui-même. Mais une variable
+//     posée dans le shell sans `export`, comme les guides le disent, ne l'atteindrait pas :
+//     sous zsh, on émet donc de quoi l'exporter si elle est posée (#204) ;
+//   - LesDeux : les deux. Ce que le shell a posé l'emporte sur le fichier (ADR-0003).
+//
+// Dériver ces lignes de Declares, plutôt que de tenir une liste dans le greffon, couvre
+// d'office le prochain réglage et ceux que les gestionnaires déclarent. PowerShell n'en a
+// pas besoin : `$env:` est déjà l'environnement des processus fils.
 func Export(f *Fichier, sh Shell) string {
 	var b strings.Builder
 	for _, r := range Declares {
-		if r.Portee == Binaire {
-			continue
-		}
 		valeur, prov := Resoudre(os.Getenv(r.Env()), f.Valeur(r.Cle), r.Defaut)
 		// Ce qui vient de l'environnement y est déjà : le réémettre ne servirait qu'à
 		// écraser une valeur par elle-même, et masquerait un `JIGGER_ROWS=3 zsh`.
 		if prov == DeLEnvironnement {
 			continue
 		}
-		// Un défaut n'a pas besoin d'être dicté : le greffon a le même. On n'émet que ce
-		// que le fichier a réellement fixé.
-		if prov == DuDefaut {
-			continue
-		}
-		switch sh {
-		case PowerShell:
-			fmt.Fprintf(&b, "$env:%s = %s\n", r.Env(), citerPowerShell(valeur))
+		// Un défaut n'a pas besoin d'être dicté : le greffon a le même. On ne dicte que ce
+		// que le fichier a réellement fixé, et seulement au greffon.
+		dicter := prov == DuFichier && r.Portee != Binaire
+		switch {
+		case sh == PowerShell:
+			if dicter {
+				fmt.Fprintf(&b, "$env:%s = %s\n", r.Env(), citerPowerShell(valeur))
+			}
+		case r.Portee == Greffon:
+			if dicter {
+				fmt.Fprintf(&b, "export %s=%s\n", r.Env(), citerPosix(valeur))
+			}
 		default:
-			fmt.Fprintf(&b, "export %s=%s\n", r.Env(), citerPosix(valeur))
+			// ${X-} et `if` plutôt que $X et `&&` : ces lignes s'évaluent dans le shell de
+			// l'utilisateur, qui peut avoir posé `nounset` ou `errexit`.
+			fmt.Fprintf(&b, "if [ -n \"${%s-}\" ]; then export %s", r.Env(), r.Env())
+			if dicter {
+				fmt.Fprintf(&b, "; else export %s=%s", r.Env(), citerPosix(valeur))
+			}
+			b.WriteString("; fi\n")
 		}
 	}
 	return b.String()

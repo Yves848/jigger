@@ -313,6 +313,43 @@ suite() {
   check "thème terminal : aucune couleur figée"           "$out" $'38;2;' non
   rm -f $theme_rc
 
+  print -r -- "→ les réglages du binaire, posés sans export avant le source, l'atteignent (#204)"
+  # `env` est lancé APRÈS le source : il voit ce que verrait le binaire. Les crochets
+  # encadrent chaque valeur, pour qu'une valeur plus longue ne passe pas pour la bonne.
+  local reglages_zsh=${TMPDIR:-/tmp}/jigger-zpty-reglages.zsh
+  local -a nu=(env -u JIGGER_PAGER -u JIGGER_CACHE_DIR -u JIGGER_LIVE -u JIGGER_BREW_TTL
+    -u JIGGER_ROWS JIGGER_BIN=$bin JIGGER_CONFIG=${TMPDIR:-/tmp}/jigger-zpty-config-absente)
+  cat > $reglages_zsh <<RC
+vus() { env | sed -nE 's/^JIGGER_(PAGER|CACHE_DIR|LIVE|BREW_TTL|ROWS)=(.*)/[\1=\2]/p' }
+charger() { source $root/shell/jigger.plugin.zsh }
+RC
+  out=$($nu zsh -f -c "source $reglages_zsh; JIGGER_PAGER=0; JIGGER_CACHE_DIR=/srv/essai
+    JIGGER_BREW_TTL=3h; JIGGER_ROWS=12; charger; vus" 2>/dev/null)
+  check "JIGGER_PAGER"                               "$out" '[PAGER=0]'
+  check "JIGGER_CACHE_DIR"                           "$out" '[CACHE_DIR=/srv/essai]'
+  check "JIGGER_BREW_TTL, déclaré par un gestionnaire" "$out" '[BREW_TTL=3h]'
+  check "JIGGER_ROWS, lu par le greffon seul, reste local" "$out" '[ROWS=' non
+
+  # Recharger son .zshrc est un geste courant. Les défauts que le greffon a posés lui-même
+  # au premier passage ne doivent pas passer, au second, pour des choix de l'utilisateur :
+  # exportés, ils l'emporteraient pour de bon sur le fichier de configuration.
+  out=$($nu zsh -f -c "source $reglages_zsh; charger; charger; vus; print fin" 2>/dev/null)
+  check "rechargé : le shell va au bout"             "$out" 'fin'
+  check "rechargé : le dossier de cache par défaut n'est pas exporté" "$out" '[CACHE_DIR=' non
+  check "rechargé : JIGGER_LIVE par défaut n'est pas exporté"         "$out" '[LIVE=' non
+  out=$($nu zsh -f -c "source $reglages_zsh; JIGGER_CACHE_DIR=/srv/essai; charger; charger; vus" 2>/dev/null)
+  check "rechargé : un choix de l'utilisateur tient" "$out" '[CACHE_DIR=/srv/essai]'
+
+  # Le greffon éteint le popup quand CE terminal ne répond pas au DSR. Les terminaux lancés
+  # d'ici n'ont pas à en hériter, même si l'utilisateur avait posé JIGGER_LIVE=1.
+  out=$($nu zsh -f -c "source $reglages_zsh; JIGGER_LIVE=1; charger; vus; _jigger_eteindre
+    print \"live=\$JIGGER_LIVE\"; vus; charger; print \"apres=\$JIGGER_LIVE\"" 2>/dev/null)
+  check "JIGGER_LIVE posé est transmis"              "$out" '[LIVE=1]'
+  check "terminal muet : popup éteint ici"           "$out" 'live=0'
+  check "terminal muet : les processus fils n'en héritent pas" "$out" '[LIVE=0]' non
+  check "terminal muet : recharger rallume le popup" "$out" 'apres=1'
+  rm -f $reglages_zsh
+
   print -r -- "→ le popup s'affiche même quand le prompt est en bas de l'écran"
   # Le cas ordinaire d'un terminal en usage : il n'y a rien sous le prompt. Tant que le
   # greffon refusait de faire la place, le cadre ne s'affichait alors jamais — et le
