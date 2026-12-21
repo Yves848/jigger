@@ -85,6 +85,13 @@ déjà.
   shell. Le projet s'est déjà fait prendre par une apostrophe non échappée qui tronquait des
   messages dans les deux langues. Ce point s'éprouve par exécution — des valeurs hostiles
   passées à un vrai `zsh -c` et à un vrai `pwsh -c` —, jamais par relecture.
+- **L'export transmet aussi, il ne fait pas que dicter** (complément du 21 décembre 2026,
+  [#204](https://gitlab.yg-devworks.com/yves/jigger/-/issues/204)). Un `JIGGER_PAGER=0`
+  posé sans `export` avant le `source`, la forme que les guides donnent, restait dans le
+  shell. Pour chaque réglage que le binaire lit, la version zsh émet donc de quoi exporter
+  la variable si elle est posée. La liste vient des déclarations, pas du greffon. En
+  contrepartie, le greffon retient les défauts qu'il pose lui-même, pour ne pas les
+  transmettre comme des choix quand on recharge `~/.zshrc`.
 - **Les durées de cache cessent d'être des constantes.** Déclarées par chaque gestionnaire,
   elles sont lues au lieu d'être compilées : c'est une modification du chemin de la frappe,
   pas seulement de l'affichage.
