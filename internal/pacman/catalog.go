@@ -32,9 +32,15 @@ const (
 // catalogue de pacman ne contient QUE les dépôts, celui de yay y ajoute l'AUR.
 func fichierCatalogue(cmd string) string { return cmd + "-index" }
 
-// DossierLocal est la base des paquets installés. Chaque entrée est un répertoire nommé
-// « <nom>-<pkgver>-<pkgrel> ».
-const DossierLocal = "/var/lib/pacman/local"
+// dossierLocal est la base des paquets installés. Chaque entrée est un répertoire nommé
+// « <nom>-<pkgver>-<pkgrel> ». JIGGER_PACMAN_LOCAL la déplace, pour les tests et le banc de
+// rendu : sans elle, ils répondraient d'après les paquets de la machine qui les lance.
+func dossierLocal() string {
+	if d := os.Getenv("JIGGER_PACMAN_LOCAL"); d != "" {
+		return d
+	}
+	return "/var/lib/pacman/local"
+}
 
 func veiller(cmd string) {
 	depots, aur := durees()
@@ -69,7 +75,7 @@ func Chercher(cmd string, r pm.Recherche) *pm.Catalog {
 		index = pm.NouvelIndex(Fusionner(sync, aur))
 	}
 
-	cat := index.Catalogue(r, lireInstalles(InstallesDe(DossierLocal)))
+	cat := index.Catalogue(r, lireInstalles(InstallesDe(dossierLocal())))
 	if index.Vide() {
 		// Première utilisation : le réchauffement vient d'être lancé, mais il dure une
 		// seconde ou deux. Mieux vaut le dire que d'annoncer « aucun candidat ».

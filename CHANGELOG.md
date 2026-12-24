@@ -31,6 +31,14 @@ shouts less, and it stays readable in terminals that only speak 16 colors.
 
 ### Changed
 
+- **`upgrade ⇥` lists what is outdated, as `old → new`**, instead of every installed
+  package: `brew upgrade`, `winget upgrade`, `scoop update`, `yay -Qu` and `jg upgrade`. The
+  names come from the check jigger already made for the prompt counter, now also made by
+  `jigger warm`; no package manager runs while you type. A package you have just upgraded
+  leaves the list at once. The list can be an hour old, so it never has the last word: type
+  a name and every installed package is searched, and without a recent list the popup is the
+  one of before. Held packages (`brew pin`, `scoop hold`, `IgnorePkg`) are not listed. The
+  full-screen picker follows the same rule. (#216)
 - **Verbs and options no longer wait for a catalog.** `brew ⇥`, `yay ⇥`, `jg ⇥` and
   `brew install --⇥` list words that are in no catalog, and `jg list` and `jg outdated`
   read none either: they used to load every package name of the machine first. Measured

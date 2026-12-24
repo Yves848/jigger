@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"gitlab.yg-devworks.com/yves/jigger/internal/pm"
 )
 
 // Les jeux d'essai sont des sorties winget réellement capturées, en français : c'est le
@@ -66,19 +68,39 @@ func TestInstalledLines(t *testing.T) {
 	}
 }
 
-// TestCountOutdated : la sortie contient, sous le tableau, deux phrases de résumé dont
+// TestParseOutdatedIgnoreLeResume : la sortie contient, sous le tableau, deux phrases de résumé dont
 // l'une est assez longue pour couvrir toutes les colonnes. Les compter comme des
 // paquets serait le bogue le plus facile à écrire ici.
-func TestCountOutdated(t *testing.T) {
-	if got := CountOutdated(fixture(t, "upgrade-fr.txt")); got != 48 {
-		t.Fatalf("CountOutdated = %d, attendu 48 (le tableau en compte 48, suivi de deux lignes de résumé)", got)
+func TestParseOutdatedIgnoreLeResume(t *testing.T) {
+	if got, _ := parseOutdated(fixture(t, "upgrade-fr.txt")); len(got) != 48 {
+		t.Fatalf("%d paquets, attendu 48 (le tableau en compte 48, suivi de deux lignes de résumé)", len(got))
 	}
 }
 
-func TestCountOutdatedSansTableau(t *testing.T) {
+func TestParseOutdatedSansTableau(t *testing.T) {
 	// Rien à mettre à niveau : winget n'imprime aucun tableau.
-	if got := CountOutdated([]byte("Aucun package installé trouvé correspondant aux critères d'entrée.\r\n")); got != 0 {
-		t.Fatalf("CountOutdated = %d, attendu 0", got)
+	if got, _ := parseOutdated([]byte("Aucun package installé trouvé correspondant aux critères d'entrée.\r\n")); len(got) != 0 {
+		t.Fatalf("%d paquets, attendu 0", len(got))
+	}
+}
+
+// Ce que la liste retient doit pouvoir se comparer aux installés, et désigner un paquet.
+func TestObsoletes(t *testing.T) {
+	got := Obsoletes([]pm.Package{
+		{Name: "Git.Git", Version: "2.55.0", Available: "2.56.0"},
+		{Name: "Epingle.Epingle", Version: "> 8.12", Available: "8.13"},
+		{Name: "Trop.Long.Pour.La.Col…", Version: "1", Available: "2"},
+		{Name: "Version.Longue", Version: "2024.12.3…", Available: "2025"},
+	})
+	var lignes []string
+	for _, p := range got {
+		lignes = append(lignes, p.Name+" "+p.Version)
+	}
+	if want := []string{"Git.Git 2.55.0", "Epingle.Epingle 8.12", "Version.Longue "}; !slices.Equal(lignes, want) {
+		t.Errorf("obtenu %q, attendu %q", lignes, want)
+	}
+	if Obsoletes(nil) != nil {
+		t.Error("« on ne sait pas » est devenu « rien n'attend »")
 	}
 }
 

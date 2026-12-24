@@ -19,7 +19,7 @@ reste cher, c'est d'en refaire des tables Go dans un processus qui meurt aussit�
 
 **A — Accélérer `Load()`.** Des tables mieux dimensionnées, une seule grande chaîne découpée
 sans copie, plusieurs cœurs. Le contrat ne bouge pas, et c'est ce qui la rendait tentante :
-la fusion au réchauffement, en 0.13, avait déjà gagné 45 ms de cette façon. Mais le coût reste
+fusionner au réchauffement, en 0.14, avait déjà ramené la frappe de 70 à 28 ms. Mais le coût reste
 proportionnel au catalogue, et l'AUR grandit. Le banc de cet ADR mesure encore 45 ms pour
 bâtir un catalogue de 150 000 noms en une passe, sans aucun tri ni table en trop.
 

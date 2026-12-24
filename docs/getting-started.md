@@ -416,6 +416,10 @@ And an upgrade, same gesture, different verb — scoop replacing 1.16.1 with 1.2
 
 ![jg upgrade hyperf, completed to hyperfine, then run](media/out/windows-06-upgrade.gif)
 
+Before you type a name, `upgrade ⇥` lists only what is outdated, as `old → new`; a typed
+name is searched among every installed package. When nothing is known to be pending, the
+frame says so.
+
 Both were recorded against real managers: they install and upgrade for real, and
 [the capture protocol](captures.md) says how the machine is put back afterwards.
 

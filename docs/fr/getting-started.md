@@ -414,6 +414,10 @@ Et une mise à jour, même geste, autre verbe — scoop remplaçant 1.16.1 par 1
 
 ![jg upgrade hyperf, complété en hyperfine, puis exécuté](../media/out/windows-06-upgrade.gif)
 
+Tant que tu n'as pas tapé de nom, `upgrade ⇥` ne montre que ce qui est en retard, sous la
+forme `ancienne → nouvelle` ; un nom tapé se cherche parmi tous les installés. Quand
+aucune mise à jour n'est connue, le cadre le dit.
+
 Les deux ont été enregistrées contre de vrais gestionnaires : elles installent et
 mettent à jour pour de bon, et [le protocole de capture](../captures.md) dit comment la
 machine est rendue ensuite.

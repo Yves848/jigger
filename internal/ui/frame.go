@@ -249,12 +249,15 @@ func (f Frame) renderRow(it complete.Item, selected bool, avecPM bool) string {
 	// qu'une aide à choisir. La moitié de la ligne lui suffit, et `tronquer` ne touche
 	// rien qui tienne déjà.
 	version := tronquer(it.Version, f.rowWidth()/2)
-
-	rightPlain := ""
-	if version != "" {
-		rightPlain = version
+	nouvelle := ""
+	if it.Nouvelle != "" {
+		version, nouvelle = f.versions(it, avecPM)
 	}
-	if it.Installed {
+	// Une mise à jour en attente dit déjà que le paquet est installé : pas de point.
+	point := it.Installed && nouvelle == ""
+
+	rightPlain := version + nouvelle
+	if point {
 		if rightPlain != "" {
 			rightPlain += "  "
 		}
@@ -317,7 +320,11 @@ func (f Frame) renderRow(it complete.Item, selected bool, avecPM bool) string {
 	if version != "" {
 		right = ver.Render(version)
 	}
-	if it.Installed {
+	if nouvelle != "" {
+		fleche, reste, _ := strings.Cut(nouvelle, "→ ")
+		right += sur(estompe(verStylePkg)).Render(fleche+"→ ") + sur(dotStyle).Bold(true).Render(reste)
+	}
+	if point {
 		if version != "" {
 			right += esp(2)
 		}
@@ -333,6 +340,39 @@ func (f Frame) renderRow(it complete.Item, selected bool, avecPM bool) string {
 		right += sur(couleur(it.Badge)).Render(it.PM)
 	}
 	return left + esp(gap) + right + esp(2)
+}
+
+// versions rend les deux moitiés de « ancienne → nouvelle » d'une mise à jour en attente. La
+// nouvelle est calée à gauche dans une colonne commune à toute la liste : les flèches tombent
+// ainsi l'une sous l'autre, et ne bougent pas quand la liste défile.
+//
+// Comme la version seule, l'ensemble cède avant le nom. Quand la place manque, c'est
+// l'ancienne qui part : la nouvelle est celle qu'on va installer.
+func (f Frame) versions(it complete.Item, avecPM bool) (ancienne, nouvelle string) {
+	const fleche = " → "
+	place, colonne := f.rowWidth(), 0
+	for _, autre := range f.Items {
+		colonne = max(colonne, lipgloss.Width(autre.Nouvelle))
+		if avecPM {
+			place = min(place, f.rowWidth()-lipgloss.Width(autre.PM)-2)
+		}
+	}
+	place /= 2
+	colonne = min(colonne, place-lipgloss.Width(fleche)+1)
+
+	nouvelle = tronquer(it.Nouvelle, colonne)
+	nouvelle += strings.Repeat(" ", max(colonne-lipgloss.Width(nouvelle), 0))
+	ancienne = it.Version
+	if reste := place - lipgloss.Width(fleche) - colonne; lipgloss.Width(ancienne) > reste {
+		ancienne = ""
+		if reste >= 4 { // de quoi lire un bout de version, ellipse comprise
+			ancienne = tronquer(it.Version, reste)
+		}
+	}
+	if ancienne == "" {
+		return "", "→ " + nouvelle
+	}
+	return ancienne, fleche + nouvelle
 }
 
 // Chaque gestionnaire range ses paquets en deux classes (cf. pm) : la classe ordinaire

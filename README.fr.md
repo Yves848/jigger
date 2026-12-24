@@ -44,7 +44,10 @@ il ne requiert que le gestionnaire lui-même.
 - **Complétion contextuelle**
   - premier mot → sous-commandes (`install`, `uninstall`, `search`…) ;
   - après `install`, `show`, `info`… → **tous** les paquets connus ;
-  - après `uninstall`, `upgrade`, `pin`… → seulement les paquets **installés** ;
+  - après `uninstall`, `pin`, `list`… → seulement les paquets **installés** ;
+  - après `upgrade` → seulement ceux **en retard**, sous la forme `ancienne → nouvelle`.
+    Tape un nom, et la recherche porte sur tous les installés : la liste vient de la
+    dernière vérification, et un paquet qu'elle ne connaît pas encore doit rester à portée ;
   - après `-` → les **options** de la sous-commande (`winget install --exact`,
     `brew list --versions`…).
 - **Un sélecteur de serveurs SSH** : tape `ssh `, `scp ` ou `sftp ` et le popup propose
@@ -694,6 +697,13 @@ cache et reconstituées par `jigger warm`, que `render` lance détaché dès qu'
 périmées. Le catalogue s'obtient en cherchant `.` : le point qui sépare l'éditeur du
 paquet dans tous les identifiants de la source officielle (`Git.Git`,
 `Microsoft.PowerShell`) — soit, ici, 14 401 noms.
+
+La liste des paquets en retard est elle aussi un cache, partout sauf chez scoop. `jigger
+warm` et le bloc de prompt l'écrivent ; `upgrade ⇥` la lit, vérifie chaque entrée contre ce
+qui est installé maintenant, et en demande une neuve au bout d'une heure. Après un jour sans
+rafraîchissement, elle est ignorée, et `upgrade ⇥` propose tous les installés. Sous Arch, il
+faut `checkupdates` (`pacman-contrib`) pour affirmer que rien n'attend : `pacman -Qu` ne
+connaît que le dernier `-Sy`.
 
 ## Tests
 

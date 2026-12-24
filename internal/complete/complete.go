@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	"gitlab.yg-devworks.com/yves/jigger/internal/i18n"
 	"gitlab.yg-devworks.com/yves/jigger/internal/managers"
 	"gitlab.yg-devworks.com/yves/jigger/internal/pm"
 )
@@ -41,6 +42,10 @@ type Result struct {
 	// sous le prompt à chaque frappe d'une ligne `ssh` sur une machine sans
 	// ~/.ssh/config.
 	Silencieux bool
+
+	// Restreint dit que les candidats sont réduits aux paquets en retard : d'autres sont
+	// installés, et se proposent dès qu'un nom est tapé (cf. SansRestriction).
+	Restreint bool
 
 	// subBrut est la sous-commande telle qu'elle a été TAPÉE. Sub, lui, est minusculé —
 	// c'est ce que les tables des gestionnaires attendent. La distinction ne servait à
@@ -103,6 +108,17 @@ func estFacade(mot string) bool {
 // le gestionnaire qu'elle nomme.
 func Complete(line string) Result { return CompleteAvec(line, false) }
 
+// SansRestriction est Complete sans la réduction aux paquets en retard : la même ligne, tous
+// les installés.
+func SansRestriction(line string) Result {
+	premier, _, _ := strings.Cut(strings.TrimSpace(line), " ")
+	if estFacade(premier) {
+		return completeFacade(line, managers.Available(), pm.Chercher, false, true)
+	}
+	m := managers.Detect(line)
+	return completeWith(line, m, func(r pm.Recherche) *pm.Catalog { return pm.Chercher(m, r) }, false, true)
+}
+
 // CompleteAvec est Complete, en choisissant comment le mot filtre les **noms de paquets** :
 // par préfixe (le comportement historique) ou par expression rationnelle. Les verbes, les
 // sous-commandes et les options gardent leur préfixe dans les deux cas.
@@ -122,7 +138,7 @@ func CompleteAvec(line string, regex bool) Result {
 // Et quand un catalogue est chargé, c'est la partie que le mot désigne (pm.Chercher,
 // ADR-0013) : `yay -S fire` n'a que faire des 147 000 autres noms.
 func completerNatif(line string, m pm.Manager, regex bool) Result {
-	res := completeWith(line, m, func(r pm.Recherche) *pm.Catalog { return pm.Chercher(m, r) }, regex)
+	res := completeWith(line, m, func(r pm.Recherche) *pm.Catalog { return pm.Chercher(m, r) }, regex, false)
 	if res.cat == nil {
 		pm.Veiller(m)
 	}
@@ -130,7 +146,7 @@ func completerNatif(line string, m pm.Manager, regex bool) Result {
 }
 
 func completerFacade(line string, dispo []pm.Manager, regex bool) Result {
-	res := completeFacade(line, dispo, pm.Chercher, regex)
+	res := completeFacade(line, dispo, pm.Chercher, regex, false)
 	for _, m := range dispo {
 		if res.catsParPM[m.Cmd()] == nil {
 			pm.Veiller(m)
@@ -146,12 +162,12 @@ func completerFacade(line string, dispo []pm.Manager, regex bool) Result {
 // compte : concaténer trois catalogues — 14 401 noms rien que pour winget — puis balayer
 // coûterait le budget de la frappe (cf. spec §5).
 func CompleteFacade(line string, dispo []pm.Manager, cats map[string]*pm.Catalog) Result {
-	return completeFacade(line, dispo, func(m pm.Manager, _ pm.Recherche) *pm.Catalog { return cats[m.Cmd()] }, false)
+	return completeFacade(line, dispo, func(m pm.Manager, _ pm.Recherche) *pm.Catalog { return cats[m.Cmd()] }, false, false)
 }
 
 // completeFacade reçoit de quoi charger un catalogue, pas les catalogues : elle seule sait,
 // une fois la ligne lue, si un gestionnaire en a besoin, et de quelle partie.
-func completeFacade(line string, dispo []pm.Manager, charger func(pm.Manager, pm.Recherche) *pm.Catalog, regex bool) Result {
+func completeFacade(line string, dispo []pm.Manager, charger func(pm.Manager, pm.Recherche) *pm.Catalog, regex, tout bool) Result {
 	var prefix, word string
 	if i := strings.LastIndex(line, " "); i < 0 {
 		word = line
@@ -221,29 +237,19 @@ func completeFacade(line string, dispo []pm.Manager, charger func(pm.Manager, pm
 		if !ok || liaison.Pool == pm.PoolAucun {
 			continue
 		}
-		seulInstalles := liaison.Pool == pm.PoolInstalles
-		cat := charger(m, filtre.recherche(seulInstalles))
+		v := vivier{filtre: filtre, seulInstalles: liaison.Pool == pm.PoolInstalles}
+		v.reduire(m, res.Sub, tout)
+		cat := charger(m, v.recherche())
 		if cat == nil {
 			continue
 		}
 		res.catsParPM[m.Cmd()] = cat
-		vivier := cat.Names
-		if seulInstalles {
-			vivier = cat.InstalledNames()
-		}
 		// Filtrer ici, chez le gestionnaire : c'est ce qui tient le budget.
-		for _, n := range vivier {
-			if !filtre.Correspond(n) {
-				continue
-			}
-			res.Items = append(res.Items, Item{
-				Name:      n,
-				Badge:     cat.Badge(n),
-				Installed: cat.Installed[n],
-				Version:   cat.Version(n),
-				PM:        m.Cmd(),
-			})
-		}
+		res.Items = append(res.Items, v.candidats(cat, m.Cmd())...)
+		res.Restreint = res.Restreint || v.restreint()
+	}
+	if len(res.Items) == 0 && res.Restreint {
+		res.Note = i18n.T("popup.no_update")
 	}
 	sort.Slice(res.Items, func(i, j int) bool {
 		return pm.LessFold(res.Items[i].Name, res.Items[j].Name)
@@ -264,13 +270,13 @@ func indexParPM(dispo []pm.Manager) map[string]pm.Manager {
 // CompleteWith est Complete sur un gestionnaire et un catalogue donnés (tests, et tout
 // appelant qui a déjà chargé le catalogue).
 func CompleteWith(line string, m pm.Manager, cat *pm.Catalog) Result {
-	return completeWith(line, m, func(pm.Recherche) *pm.Catalog { return cat }, false)
+	return completeWith(line, m, func(pm.Recherche) *pm.Catalog { return cat }, false, false)
 }
 
 // completeWith n'appelle `charger` que dans la branche des noms de paquets, et laisse
 // Result.cat vide ailleurs : InsertItem rend alors le nom tel quel, ce qu'une sous-commande
 // et une option attendent.
-func completeWith(line string, m pm.Manager, charger func(pm.Recherche) *pm.Catalog, regex bool) Result {
+func completeWith(line string, m pm.Manager, charger func(pm.Recherche) *pm.Catalog, regex, tout bool) Result {
 	var prefix, word string
 	if i := strings.LastIndex(line, " "); i < 0 {
 		word = line
@@ -361,25 +367,16 @@ func completeWith(line string, m pm.Manager, charger func(pm.Recherche) *pm.Cata
 		}
 	default: // paquet
 		res.Catalogue = true
-		seulInstalles := m.InstalledOnly(sub)
-		cat := charger(filtre.recherche(seulInstalles))
+		v := vivier{filtre: filtre, seulInstalles: m.InstalledOnly(sub)}
+		v.reduire(m, sub, tout)
+		cat := charger(v.recherche())
 		res.cat = cat
-		pool := cat.Names
-		if seulInstalles {
-			pool = cat.InstalledNames()
-		}
-		for _, n := range pool {
-			if filtre.Correspond(n) {
-				res.Items = append(res.Items, Item{
-					Name:      n,
-					Badge:     cat.Badge(n),
-					Installed: cat.Installed[n],
-					Version:   cat.Version(n),
-				})
-			}
-		}
+		res.Items, res.Restreint = v.candidats(cat, ""), v.restreint()
 		if len(res.Items) == 0 {
 			res.Note = cat.Note
+			if res.Note == "" && res.Restreint {
+				res.Note = i18n.T("popup.no_update")
+			}
 		}
 	}
 

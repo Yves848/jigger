@@ -18,6 +18,7 @@ type entreeOutdated struct {
 	Name              string   `json:"name"`
 	InstalledVersions []string `json:"installed_versions"`
 	CurrentVersion    string   `json:"current_version"`
+	Pinned            bool     `json:"pinned"`
 }
 
 func parseOutdated(out []byte) ([]pm.Package, error) {
@@ -25,6 +26,10 @@ func parseOutdated(out []byte) ([]pm.Package, error) {
 	if err := json.Unmarshal(out, &s); err != nil {
 		return nil, err
 	}
+	return s.paquets(), nil
+}
+
+func (s sortieOutdated) paquets() []pm.Package {
 	rows := make([]pm.Package, 0, len(s.Formulae)+len(s.Casks))
 	for _, groupe := range []struct {
 		entrees []entreeOutdated
@@ -47,7 +52,7 @@ func parseOutdated(out []byte) ([]pm.Package, error) {
 			})
 		}
 	}
-	return rows, nil
+	return rows
 }
 
 // parseList lit « nom version [version…] », une ligne par formula ou cask.

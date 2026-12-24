@@ -27,6 +27,9 @@ type Item struct {
 	Badge     string // classe du paquet ; "" pour une sous-commande ou une option
 	Installed bool
 	Version   string // version installée (vide si non installé/inconnue)
+	// Nouvelle est la version qui attend, sur une ligne qui met à jour des paquets ; vide
+	// partout ailleurs, et pour un paquet à jour.
+	Nouvelle string
 	// PM nomme le gestionnaire d'où vient le candidat, et n'est rempli que par la
 	// façade : sur `brew install ⇥`, il n'y a rien à désambiguïser. Le badge ne
 	// suffirait pas — BadgeOther est partagé par winget et scoop.
@@ -290,8 +293,10 @@ func Veiller(m Manager) {
 
 // Store écrit une liste de noms dans le cache, de façon atomique : un rendu concurrent
 // lit soit l'ancienne liste, soit la nouvelle, jamais un fichier à moitié écrit.
-func Store(name string, lines []string) error {
-	dir := CacheDir()
+func Store(name string, lines []string) error { return StoreDans(CacheDir(), name, lines) }
+
+// StoreDans est Store dans un dossier donné.
+func StoreDans(dir, name string, lines []string) error {
 	tmp, err := os.CreateTemp(dir, "."+name+"-*")
 	if err != nil {
 		return err
@@ -405,8 +410,14 @@ func WarmLock() string { return filepath.Join(CacheDir(), "warm.lock") }
 
 // Run exécute une commande et rend sa sortie standard. La sortie d'erreur est ignorée :
 // winget comme brew bavardent volontiers sans que ce soit une panne.
-func Run(name string, args ...string) ([]byte, error) {
+func Run(name string, args ...string) ([]byte, error) { return RunAvec(nil, name, args...) }
+
+// RunAvec est Run avec des variables d'environnement en plus (« CLE=valeur »).
+func RunAvec(env []string, name string, args ...string) ([]byte, error) {
 	cmd := exec.Command(name, args...)
+	if len(env) > 0 {
+		cmd.Env = append(os.Environ(), env...)
+	}
 	hide(cmd) // aucune fenêtre de console ne doit apparaître
 	return cmd.Output()
 }

@@ -19,7 +19,10 @@ var catalogue = map[string][nbLangues]string{
 	"popup.filter":   {"filter…", "filtrer…"},
 	// États vides du cadre. Chacun dit ce qui a été cherché : « aucun candidat » ne disait
 	// ni le mot, ni la façon de chercher, ni l'issue. %s est le mot tapé.
-	"popup.empty":      {"nothing to suggest", "rien à proposer"},
+	"popup.empty": {"nothing to suggest", "rien à proposer"},
+	// Aucun paquet en retard : « connue », parce que la liste date de la dernière vérification,
+	// et l'issue, parce que les autres installés restent proposés à qui tape leur nom.
+	"popup.no_update":  {"no known update — type a name", "aucune mise à jour connue — tape un nom"},
 	"popup.nostart":    {"nothing starts with \"%s\"", "rien ne commence par « %s »"},
 	"popup.nomatch":    {"nothing matches \"%s\"", "rien ne correspond à « %s »"},
 	"popup.badpattern": {"invalid pattern: \"%s\"", "motif invalide : « %s »"},

@@ -201,6 +201,9 @@ func (m Manager) Warm(scope pm.Scope) error {
 	if m.cmd == "yay" {
 		aur = cachedLines(cacheAUR, ttlAUR, "yay", "-Slq", "aur")
 	}
+	if scope == pm.ScopeAll || !pm.RetardsFrais(m.cmd) {
+		warmRetards()
+	}
 	if len(sync)+len(aur) == 0 {
 		return nil // rien n'a répondu : un index vide passerait pour un catalogue à jour
 	}

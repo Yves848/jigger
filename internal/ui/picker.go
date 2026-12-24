@@ -89,6 +89,14 @@ type itemLigne struct{ complete.Item }
 func (i itemLigne) Cle() string        { return i.Name }
 func (i itemLigne) Cellules() []string { return []string{i.Name} }
 
+func enLignes(items []complete.Item) []Ligne {
+	lignes := make([]Ligne, len(items))
+	for i, it := range items {
+		lignes[i] = itemLigne{it}
+	}
+	return lignes
+}
+
 // Model est le sélecteur.
 type Model struct {
 	title      string
@@ -103,6 +111,10 @@ type Model struct {
 	filtered []complete.Item
 	cursor   int
 	offset   int
+
+	// proposees et toutes ne sont remplies que par AvecTous : ce que montre le sélecteur sans
+	// saisie, et ce parmi quoi il cherche dès qu'il y en a une.
+	proposees, toutes []Ligne
 
 	Chosen  *complete.Item // sélection (nil si annulé)
 	Execute bool           // ↩ : la commande est à exécuter
@@ -131,18 +143,20 @@ func New(title string, res complete.Result) Model {
 	ti.PlaceholderStyle = base.Foreground(muted)
 	ti.Focus()
 
-	lignes := make([]Ligne, len(res.Items))
-	for i, it := range res.Items {
-		lignes[i] = itemLigne{it}
-	}
-
 	m := Model{
 		title:      title,
-		liste:      NouvelleListe(lignes, visibleRows),
+		liste:      NouvelleListe(enLignes(res.Items), visibleRows),
 		executable: res.Executable,
 		input:      ti,
 	}
 	m.sync()
+	return m
+}
+
+// AvecTous donne au sélecteur ce que la ligne n'a pas proposé d'emblée : il s'ouvre sur les
+// candidats du résultat, et cherche parmi `tous` dès qu'un mot est tapé.
+func (m Model) AvecTous(tous []complete.Item) Model {
+	m.proposees, m.toutes = m.liste.toutes, enLignes(tous)
 	return m
 }
 
@@ -177,6 +191,12 @@ func (m Model) modeView() string {
 
 // applyFilter conserve son nom : les tests du sélecteur l'appellent directement.
 func (m *Model) applyFilter() {
+	if m.toutes != nil {
+		m.liste.toutes = m.toutes
+		if strings.TrimSpace(m.input.Value()) == "" {
+			m.liste.toutes = m.proposees
+		}
+	}
 	m.liste.Filtrer(m.input.Value())
 	m.sync()
 }

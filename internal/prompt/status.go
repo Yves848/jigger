@@ -67,6 +67,10 @@ type Status struct {
 	Primary   int       // obsolètes du premier compteur (formulae / winget / dépôts)
 	Secondary int       // obsolètes du second (casks / scoop / AUR)
 	At        time.Time // instant du calcul, pour la péremption du cache
+
+	// Retards porte, par gestionnaire, les paquets comptés ci-dessus. Le prompt n'en fait
+	// rien ; refresh les range à côté de l'état, pour `upgrade ⇥` (pm.LireRetards).
+	Retards map[string][]pm.Package
 }
 
 // Outdated est le total affiché par le prompt.
@@ -198,6 +202,9 @@ func refresh(dir string, sonde Sonde, attente time.Duration) (Status, error) {
 		return Status{}, err
 	}
 	s.At = time.Now()
+	for cmd, rows := range s.Retards {
+		_ = pm.StoreRetardsDans(dir, cmd, rows) // sans elle, `upgrade ⇥` montre tous les installés
+	}
 
 	return s, ecrire(dir, s)
 }
@@ -232,15 +239,13 @@ func SondePacman() (Status, error) {
 	}
 	s := Status{Version: v}
 
-	depots, errDepots := pacman.Outdated()
+	depots, depotsSurs, errDepots := pacman.Outdated()
 	if errDepots != nil {
 		return Status{}, errDepots
 	}
-	s.Primary = depots
-
-	if aur, err := pacman.OutdatedAUR(); err == nil {
-		s.Secondary = aur
-	}
+	aur, aurSur, errAUR := pacman.OutdatedAUR()
+	s.Primary, s.Secondary = len(depots), len(aur)
+	s.Retards = pacman.ListesRetards(depots, depotsSurs, aur, aurSur && errAUR == nil)
 	return s, nil
 }
 
@@ -262,6 +267,9 @@ func SondeBrew(run Runner) Sonde {
 		if s.Primary, s.Secondary, err = ParseOutdated(brut); err != nil {
 			return Status{}, err
 		}
+		if rows, err := brew.Obsoletes(brut); err == nil {
+			s.Retards = map[string][]pm.Package{"brew": rows}
+		}
 		return s, nil
 	}
 }
@@ -279,7 +287,8 @@ func SondeWindows() (Status, error) {
 
 	obsoletes, errWinget := winget.Outdated()
 	if errWinget == nil {
-		s.Primary = obsoletes
+		s.Primary = len(obsoletes)
+		s.Retards = map[string][]pm.Package{"winget": winget.Obsoletes(obsoletes)}
 	}
 
 	if scoop.Present() {

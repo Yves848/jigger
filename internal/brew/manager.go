@@ -115,6 +115,9 @@ func (Manager) Warm(scope pm.Scope) error {
 	formulae := cachedLines("formulae", ttl, "formulae")
 	casks := cachedLines("casks", ttl, "casks")
 	warmInstalled()
+	if scope == pm.ScopeAll || !pm.RetardsFrais("brew") {
+		warmRetards()
+	}
 	if len(formulae)+len(casks) == 0 {
 		return nil // brew n'a rien dit : un index vide passerait pour un catalogue à jour
 	}

@@ -43,7 +43,10 @@ nothing but the package manager itself.
 - **Context-aware completion**
   - first word → subcommands (`install`, `uninstall`, `search`…);
   - after `install`, `show`, `info`… → **all** known packages;
-  - after `uninstall`, `upgrade`, `pin`… → only **installed** packages;
+  - after `uninstall`, `pin`, `list`… → only **installed** packages;
+  - after `upgrade` → only the **outdated** ones, as `old → new`. Type a name and every
+    installed package is searched: the list comes from the last check, and a package it
+    does not know yet must stay within reach;
   - after `-` → the subcommand's **options** (`winget install --exact`,
     `brew list --versions`…).
 - **An SSH server picker**: type `ssh `, `scp ` or `sftp ` and the popup offers the hosts
@@ -685,6 +688,12 @@ kept in a cache and rebuilt by `jigger warm`, which `render` launches detached t
 moment it finds them stale. The catalog is obtained by searching for `.`: the dot that
 separates publisher from package in every identifier from the official source
 (`Git.Git`, `Microsoft.PowerShell`) — that is, here, 14,401 names.
+
+The list of outdated packages is a cache too, on every manager but scoop. `jigger warm` and
+the prompt block write it; `upgrade ⇥` reads it, checks each entry against what is installed
+now, and asks for a new one after an hour. After a day without a refresh it is ignored, and
+`upgrade ⇥` offers every installed package. On Arch, it needs `checkupdates`
+(`pacman-contrib`) to say that nothing is pending: `pacman -Qu` only knows the last `-Sy`.
 
 ## Tests
 

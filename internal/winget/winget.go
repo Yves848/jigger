@@ -242,6 +242,16 @@ func (Manager) Warm(scope pm.Scope) error {
 		}
 	}
 
+	// Après une commande qui change les installés (ScopeInstalled), la liste des retards
+	// n'est pas redemandée : les installés, eux, viennent d'être relus et la corrigent.
+	if scope == pm.ScopeAll || (scope == pm.ScopeStale && !pm.RetardsFrais("winget")) {
+		if rows, err := Outdated(); err != nil {
+			echecs = append(echecs, err)
+		} else if err := pm.StoreRetards("winget", Obsoletes(rows)); err != nil {
+			echecs = append(echecs, err)
+		}
+	}
+
 	return errors.Join(echecs...)
 }
 
@@ -270,25 +280,19 @@ func InstalledLines(out []byte) []string {
 			continue
 		}
 		vus[id] = true
-		// « > 8.12.32.33 » : winget préfixe la version d'un paquet épinglé.
-		version = strings.TrimSpace(strings.TrimPrefix(version, ">"))
-		if tronque(version) {
-			version = ""
-		}
-		lignes = append(lignes, id+"\t"+version)
+		lignes = append(lignes, id+"\t"+versionNette(version))
 	}
 	return lignes
 }
 
-// CountOutdated compte les paquets d'une sortie de `winget list --upgrade-available`.
-func CountOutdated(out []byte) int {
-	n := 0
-	for _, r := range ParseTable(out) {
-		if r.Col(colID) != "" {
-			n++
-		}
+// versionNette débarrasse une version de ce que winget y ajoute : « > 8.12.32.33 » pour un
+// paquet épinglé. Une version amputée ne vaut rien.
+func versionNette(version string) string {
+	version = strings.TrimSpace(strings.TrimPrefix(version, ">"))
+	if tronque(version) {
+		return ""
 	}
-	return n
+	return version
 }
 
 // ParseVersion extrait « 1.29.280 » de la sortie de `winget --version` (« v1.29.280 »,
@@ -319,18 +323,64 @@ func Version() (string, error) {
 	return ParseVersion(string(out)), nil
 }
 
-// Outdated compte les paquets à mettre à niveau (~1 s : hors du chemin du prompt).
-func Outdated() (int, error) {
+// Outdated rend les paquets à mettre à niveau (~1 s : hors du chemin du prompt).
+func Outdated() ([]pm.Package, error) {
 	out, err := pm.Run(Path(), "list", "--upgrade-available", "--disable-interactivity",
 		"--accept-source-agreements")
-	if err != nil {
-		// « aucun paquet à mettre à niveau » n'est pas toujours un succès pour winget ;
-		// une sortie exploitable prime sur le code de retour.
-		if len(out) == 0 {
-			return 0, err
+	// « aucun paquet à mettre à niveau » n'est pas toujours un succès pour winget ; une
+	// sortie exploitable prime sur le code de retour.
+	if err != nil && len(out) == 0 {
+		return nil, err
+	}
+	rows, errLecture := parseOutdated(out)
+	if errLecture != nil {
+		return nil, errLecture
+	}
+	if err != nil && len(rows) == 0 {
+		return nil, nil // un échec sans tableau : rien en attente, ou une panne — on ne sait pas
+	}
+	return rows, nil
+}
+
+// Obsoletes met la réponse d'Outdated dans la forme que Retards recoupe : la version telle
+// que la liste des installés la porte, et aucun identifiant amputé.
+func Obsoletes(rows []pm.Package) []pm.Package {
+	if rows == nil {
+		return nil
+	}
+	out := make([]pm.Package, 0, len(rows))
+	for _, p := range rows {
+		if !tronque(p.Name) {
+			p.Version = versionNette(p.Version)
+			out = append(out, p)
 		}
 	}
-	return CountOutdated(out), nil
+	return out
+}
+
+// MetAJour : cf. pm.Retardataire.
+func (Manager) MetAJour(sub string) bool { return normalise(sub) == "upgrade" }
+
+// Retards relit la liste écrite par `warm`, recoupée avec les paquets installés. Ceux-ci
+// viennent aussi d'un cache : ils ne la démentent que s'ils ont été relus après elle.
+func (Manager) Retards() pm.Retards {
+	retards := pm.LireRetards("winget")
+	if retards == nil || !pm.PlusRecentQueLesRetards(ficInstalles, "winget") {
+		return retards
+	}
+	lignes, _ := pm.Cached(ficInstalles, ttlInstalles)
+	versions := make(map[string]string, len(lignes))
+	for _, l := range lignes {
+		nom, version, _ := strings.Cut(l, "\t")
+		versions[nom] = version
+	}
+	for nom, r := range retards {
+		version, installe := versions[nom]
+		if !installe || (version != "" && r.Ancienne != "" && version != r.Ancienne) {
+			delete(retards, nom)
+		}
+	}
+	return retards
 }
 
 // ttlCatalogue rend la durée de validité du catalogue, déclarée donc réglable (A-14).

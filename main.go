@@ -736,6 +736,12 @@ func runPick(line string) int {
 	appliquerProfil(termenv.NewOutput(tty.Out).Profile)
 
 	model := ui.New(res.Title(), res)
+	if res.Restreint {
+		// Le résultat complet prend la suite : c'est son catalogue qui sait insérer un
+		// paquet que la première liste ne montrait pas.
+		res = complete.SansRestriction(line)
+		model = model.AvecTous(res.Items)
+	}
 	// Popup « classique » : rendu inline, SOUS la ligne de commande — qui reste
 	// visible. On descend d'une ligne (\r\n) pour que le cadre se dessine dessous (pas
 	// d'écran alterné). Bubble Tea gère ensuite son cadre en mouvements *relatifs*

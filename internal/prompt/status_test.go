@@ -2,6 +2,7 @@ package prompt
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"gitlab.yg-devworks.com/yves/jigger/internal/i18n"
+	"gitlab.yg-devworks.com/yves/jigger/internal/pm"
 )
 
 // sortie réelle de `brew --version` sur une installation à jour de quelques commits.
@@ -201,9 +203,37 @@ func TestRefreshNeLaissePasDeFichierTemporaire(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, e := range entries {
-		if e.Name() != filepath.Base(File(dir)) {
+		if e.Name() != filepath.Base(File(dir)) && e.Name() != "brew-outdated" {
 			t.Errorf("résidu dans le cache : %s", e.Name())
 		}
+	}
+}
+
+// Le rafraîchissement du prompt a déjà la liste des paquets en retard en main : il la range,
+// et `brew upgrade ⇥` n'a pas à la redemander. La ligne d'état, elle, ne change pas : les
+// greffons de toutes les versions la découpent.
+func TestRefreshRangeAussiLesPaquetsEnRetard(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("JIGGER_CACHE_DIR", dir)
+	s, err := RefreshWith(dir, fauxBrew(versionAvecCommits, outdatedJSON, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	retards := pm.LireRetards("brew")
+	if len(retards) != 3 || retards["binutils"] != (pm.Retard{Ancienne: "2.46.1", Nouvelle: "2.47", Badge: pm.BadgeFormula}) {
+		t.Errorf("paquets en retard : %+v", retards)
+	}
+	brut, _ := os.ReadFile(File(dir))
+	if want := fmt.Sprintf("6.0.17\t2\t1\t%d\n", s.At.Unix()); string(brut) != want {
+		t.Errorf("ligne d'état %q, attendu %q", brut, want)
+	}
+
+	// brew ne répond plus : la liste d'avant reste.
+	if _, err := RefreshWith(dir, fauxBrew("", "", errors.New("brew absent"))); err == nil {
+		t.Fatal("l'échec de brew devait remonter")
+	}
+	if len(pm.LireRetards("brew")) != 3 {
+		t.Error("un échec a effacé la liste")
 	}
 }
 
