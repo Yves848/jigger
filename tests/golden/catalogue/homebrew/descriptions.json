@@ -1,0 +1,20 @@
+{
+"a2ps": "Any-to-PostScript filter",
+"actionlint": "Static checker for GitHub Actions workflow files",
+"atool": "Archival front-end",
+"bat": "Clone of cat(1) with syntax highlighting and Git integration",
+"c4core": "C++ utilities",
+"eza": "Modern, maintained replacement for ls",
+"fd": "Simple, fast and user-friendly alternative to find",
+"firebase-cli": "Firebase command-line tools",
+"firefly": "Create and manage the Hyperledger FireFly stack for blockchain interaction",
+"firefoxpwa": "Tool to install, manage and use Progressive Web Apps in Mozilla Firefox",
+"git": "Distributed revision control system",
+"jq": "Lightweight and flexible command-line JSON processor",
+"libdrm": "Library for accessing the direct rendering manager",
+"md4c": "C Markdown parser. Fast. SAX-like interface",
+"neovim": "Ambitious Vim-fork focused on extensibility and agility",
+"ripgrep": "Search tool like grep and The Silver Searcher",
+"wget": "Internet file retriever",
+"zoxide": "Shell extension to navigate your filesystem faster"
+}

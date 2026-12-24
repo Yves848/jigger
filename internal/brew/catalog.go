@@ -117,6 +117,15 @@ func warmInstalled() {
 	cachedLines("installed", 0, "list", "--versions")
 }
 
+// veiller demande un réchauffement si l'une des deux listes est périmée. La durée est celle
+// que Warm applique : avec deux durées différentes, un `brew_ttl` long faisait demander, une
+// fois par minute, un réchauffement qui ne refaisait rien.
+func veiller() {
+	if !pm.Frais("formulae", ttlCatalogue()) || !pm.Frais("casks", ttlCatalogue()) {
+		pm.TriggerWarm()
+	}
+}
+
 // Load construit le catalogue à partir des fichiers de cache — et sans jamais appeler
 // brew, qui coûte une bonne seconde là où l'on rend un cadre à chaque frappe. Un cache
 // périmé est utilisé tel quel et déclenche un réchauffement détaché, qui le refera pour
@@ -125,20 +134,16 @@ func warmInstalled() {
 // Les installés, eux, sont lus sur le disque à chaque fois : toujours frais, et pour un
 // coût négligeable (cf. installedFromDirs).
 func Load() *pm.Catalog {
-	const day = 24 * time.Hour
-
-	formulae, formulaeFrais := pm.Cached("formulae", day)
-	casks, casksFrais := pm.Cached("casks", day)
-	if !formulaeFrais || !casksFrais {
-		pm.TriggerWarm()
-	}
+	veiller()
+	formulae, _ := pm.Cached("formulae", ttlCatalogue())
+	casks, _ := pm.Cached("casks", ttlCatalogue())
 
 	p := prefix()
 	installed := installedFromDirs(filepath.Join(p, "Cellar"), filepath.Join(p, "Caskroom"))
 	if len(installed) == 0 {
 		// Préfixe inattendu (ou vraiment rien d'installé) : on repasse par le cache que
 		// `warm` a rempli avec `brew list --versions`.
-		installed, _ = pm.Cached("installed", day)
+		installed, _ = pm.Cached("installed", ttlCatalogue())
 	}
 
 	cat := NewCatalog(formulae, casks, installed)

@@ -149,6 +149,9 @@ func Path(cmd string) string {
 
 func (m Manager) Load() *pm.Catalog { return Charger(m.cmd) }
 
+// Veiller : cf. pm.Veilleur.
+func (m Manager) Veiller() { veiller(m.cmd) }
+
 // Insert qualifie par son dépôt le nom que les dépôts et l'AUR portent tous les deux.
 //
 // Sans cela, `yay -S <nom>` ouvre un menu interactif au milieu de ce que jigger vient

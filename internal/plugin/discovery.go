@@ -342,16 +342,21 @@ func (m *PluginManager) surCettePlateforme() bool {
 	return false
 }
 
+// Veiller : cf. pm.Veilleur.
+func (m *PluginManager) Veiller() {
+	if !pm.Frais(m.cle+"-catalog", ttlCatalogue) || !pm.Frais(m.cle+"-installed", ttlCatalogue) {
+		pm.TriggerWarm()
+	}
+}
+
 // Load construit le catalogue à partir des seuls fichiers de cache. Cet appel est dans le
 // chemin du rendu : il ne lance rien.
 func (m *PluginManager) Load() *pm.Catalog {
 	cat := pm.NewCatalog()
 
-	catalogue, catFrais := pm.Cached(m.cle+"-catalog", ttlCatalogue)
-	installes, insFrais := pm.Cached(m.cle+"-installed", ttlCatalogue)
-	if !catFrais || !insFrais {
-		pm.TriggerWarm()
-	}
+	m.Veiller()
+	catalogue, _ := pm.Cached(m.cle+"-catalog", ttlCatalogue)
+	installes, _ := pm.Cached(m.cle+"-installed", ttlCatalogue)
 
 	// Catalogue : « nom<TAB>badge ».
 	for _, ligne := range catalogue {

@@ -10,13 +10,14 @@
 #   ./tests/zpty.zsh 'brew inst' --visible → texte visible (séquences ANSI retirées)
 #
 # Lancer la suite d'assertions : ./tests/zpty.zsh --suite
+# Une seule de ses parties :       ./tests/zpty.zsh --partie navigation
 # Seulement les cas du collage :   ./tests/zpty.zsh --collage
 
 emulate -L zsh
 setopt err_return extendedglob
 zmodload zsh/zpty
 
-local root=${0:A:h:h}
+local script=${0:A} root=${0:A:h:h}
 local bin=$root/jigger
 [[ -x $bin ]] || { print -u2 "compile d'abord : go build -o jigger ."; return 1 }
 
@@ -286,37 +287,42 @@ check() {
 }
 
 # Un collage n'est pas une frappe : le popup ne s'ouvre ni pendant, ni après (#208).
-suite_collage() {
-  local out sorte nom rc_magic=${TMPDIR:-/tmp}/jigger-zpty-magic.zsh
+suite_collage() { suite_collage_balise; suite_collage_nu }
+suite_collage_nu() { collage_cas N 'collage nu' }
 
-  for sorte in C N; do
-    [[ $sorte == C ]] && nom='collage balisé' || nom='collage nu'
+collage_cas() {
+  local out sorte=$1 nom=$2
 
-    print -r -- "→ $nom : le popup ne s'ouvre ni pendant ni après"
-    out=$(visible "$(jigger_etapes '' $sorte:'brew install git' T:$'\n')")
-    check "$nom : aucun cadre"            "$out" '╭─' non
-    check "$nom : la ligne est entière"   "$out" 'CMD:[install git]'
+  print -r -- "→ $nom : le popup ne s'ouvre ni pendant ni après"
+  out=$(visible "$(jigger_etapes '' $sorte:'brew install git' T:$'\n')")
+  check "$nom : aucun cadre"            "$out" '╭─' non
+  check "$nom : la ligne est entière"   "$out" 'CMD:[install git]'
 
-    # « brew uninst » a un candidat évident : ⏎ le poserait si le popup était là. Un texte
-    # collé part tel qu'il a été collé.
-    out=$(visible "$(jigger_etapes '' $sorte:'brew uninst' T:$'\n')")
-    check "$nom : ⏎ ne complète pas"      "$out" 'CMD:[uninst]'
+  # « brew uninst » a un candidat évident : ⏎ le poserait si le popup était là. Un texte
+  # collé part tel qu'il a été collé.
+  out=$(visible "$(jigger_etapes '' $sorte:'brew uninst' T:$'\n')")
+  check "$nom : ⏎ ne complète pas"      "$out" 'CMD:[uninst]'
 
-    print -r -- "→ $nom : la frappe suivante rouvre le popup, ⇥ aussi"
-    out=$(visible "$(jigger_etapes '' $sorte:'brew unins' T:'t')")
-    check "$nom : rien avant la frappe"   "${out%%§2§*}" '╭─' non
-    check "$nom : le cadre à la frappe"   "${out##*§2§}" '╭─ brew'
-    out=$(visible "$(jigger_etapes '' $sorte:'brew uninst' T:$'\t' T:$'\t\n')")
-    check "$nom : ⇥ ouvre le cadre"       "${${out##*§2§}%%§3§*}" '╭─ brew'
-    check "$nom : ⇥ insère ensuite"       "$out" 'CMD:[uninstall]'
+  print -r -- "→ $nom : la frappe suivante rouvre le popup, ⇥ aussi"
+  out=$(visible "$(jigger_etapes '' $sorte:'brew unins' T:'t')")
+  check "$nom : rien avant la frappe"   "${out%%§2§*}" '╭─' non
+  check "$nom : le cadre à la frappe"   "${out##*§2§}" '╭─ brew'
+  out=$(visible "$(jigger_etapes '' $sorte:'brew uninst' T:$'\t' T:$'\t\n')")
+  check "$nom : ⇥ ouvre le cadre"       "${${out##*§2§}%%§3§*}" '╭─ brew'
+  check "$nom : ⇥ insère ensuite"       "$out" 'CMD:[uninstall]'
 
-    print -r -- "→ $nom : popup déjà ouvert, il se ferme"
-    out=$(jigger_etapes '' T:'brew ' $sorte:'install git' T:$'\n')
-    check "$nom : le cadre était là"      "${out%%§2§*}" '╭─'
-    check "$nom : il est effacé"          "${${out##*§2§}%%§3§*}" $'\n\e[J\e8'
-    check "$nom : et pas redessiné"       "${out##*§2§}" '╭─' non
-    check "$nom : la ligne est entière"   "$out" 'CMD:[install git]'
-  done
+  print -r -- "→ $nom : popup déjà ouvert, il se ferme"
+  out=$(jigger_etapes '' T:'brew ' $sorte:'install git' T:$'\n')
+  check "$nom : le cadre était là"      "${out%%§2§*}" '╭─'
+  check "$nom : il est effacé"          "${${out##*§2§}%%§3§*}" $'\n\e[J\e8'
+  check "$nom : et pas redessiné"       "${out##*§2§}" '╭─' non
+  check "$nom : la ligne est entière"   "$out" 'CMD:[install git]'
+}
+
+suite_collage_balise() {
+  local out rc_magic=${TMPDIR:-/tmp}/jigger-zpty-magic.zsh
+
+  collage_cas C 'collage balisé'
 
   print -r -- "→ collage balisé, repris par bracketed-paste-magic (oh-my-zsh)"
   # Chargé APRÈS le greffon : qui reprend le widget après nous ne doit rien défaire.
@@ -342,7 +348,7 @@ suite_collage() {
 # Les sous-commandes brew sont une liste figée dans le code : « brew u » donne toujours
 # uninstall, upgrade, uses… dans cet ordre. Les tests de navigation s'appuient dessus
 # plutôt que sur le catalogue local, qui varie d'une machine à l'autre.
-suite() {
+suite_reglages() {
   local out
 
   print -r -- "→ la langue résolue par le greffon concorde avec celle du binaire"
@@ -490,6 +496,11 @@ RC
   check "  et le relevé a bien eu lieu"       "$out" 'retenus=10'
   rm -f $fic $prec_zsh
 
+}
+
+suite_affichage() {
+  local out
+
   print -r -- "→ le popup s'affiche même quand le prompt est en bas de l'écran"
   # Le cas ordinaire d'un terminal en usage : il n'y a rien sous le prompt. Tant que le
   # greffon refusait de faire la place, le cadre ne s'affichait alors jamais — et le
@@ -529,6 +540,11 @@ RC
   check "ligne exécutée telle quelle"   "$out" 'CMD:[install zzzzqq]'
   check "aucun sélecteur plein écran"   "$out" 'annuler' non
 
+}
+
+suite_navigation() {
+  local out
+
   print -r -- "→ ^N descend d'un candidat avant l'insertion"
   out=$(visible "$(jigger_type $'brew u\x0e\t\n')")
   check "upgrade exécuté"               "$out" 'CMD:[upgrade]'
@@ -554,6 +570,11 @@ RC
   check "invite à entrer dans la liste" "$out" '↓ parcourir'
   out=$(visible "$(jigger_type $'brew u\e[B')")
   check "puis à naviguer"               "$out" '↑↓ naviguer'
+
+}
+
+suite_entree() {
+  local out
 
   print -r -- "→ ⏎ complète la dernière partie, et exécute dans la même frappe"
   # La frappe économisée : « brew u ⏎ » lance `brew uninstall`, sans le ⇥ qu'il fallait
@@ -584,6 +605,11 @@ RC
   print -r -- "→ ⏎ efface le cadre avant la sortie de la commande"
   out=$(visible "$(jigger_type $'brew u\t\n')")
   check "aucun cadre après la sortie"   "${out##*CMD:\[uninstall\]}" '╭─' non
+
+}
+
+suite_prompt() {
+  local out
 
   # ── Bloc oh-my-posh ────────────────────────────────────────────────────────────────
   # Un dossier neuf par cas : le journal des appels au faux jigger ne doit rien traîner
@@ -636,6 +662,11 @@ RC
   dir=$(mktemp -d); rc=$dir/rc.zsh; _jigger_prompt_rc $rc $dir
   out=$(visible "$(jigger_type $'echo brew upgrade\n' $rc)")
   check "brew cité ne compte pas"       "$(cat $dir/appels)" 'refresh' non
+
+}
+
+suite_chargement() {
+  local out
 
   print -r -- "→ JIGGER_BIN désigne un binaire absent du PATH"
   # Le cas de développement que la documentation recommande : le `bin` de Homebrew précède
@@ -816,8 +847,6 @@ FINCAS
     print -r -- "  skip zsh-autosuggestions absent — cas « suggestion périmée » non joué"
   fi
 
-  suite_collage
-  bilan
 }
 
 bilan() {
@@ -830,10 +859,43 @@ bilan() {
   print -r -- "tout passe"
 }
 
+# Les parties de la suite ne partagent rien : chacune ouvre ses propres pseudo-terminaux et
+# pose ses fichiers dans son TMPDIR. Elles se jouent donc en même temps — la suite passe son
+# temps à attendre des touches, pas à calculer — et leurs sorties s'impriment dans l'ordre.
+local -a parties=(reglages affichage navigation entree prompt chargement collage_balise collage_nu)
+
+suite() {
+  local banc partie
+  local -i echecs=0
+  banc=$(mktemp -d)
+  for partie in $parties; do
+    mkdir $banc/$partie
+    TMPDIR=$banc/$partie $script --partie $partie >$banc/$partie.sortie 2>&1 &
+  done
+  wait
+  for partie in $parties; do
+    print -r -- "── $partie"
+    print -r -- "$(<$banc/$partie.sortie)"
+    # Le verdict se lit dans la sortie, et son ABSENCE est un échec : une partie morte en
+    # route ne dit ni « FAIL » ni « tout passe ».
+    [[ "$(tail -n 1 $banc/$partie.sortie)" == "tout passe" ]] || (( echecs += 1 ))
+  done
+  rm -rf $banc
+  print -r -- ""
+  if (( echecs )); then
+    print -r -- "$echecs partie(s) en échec"
+    return 1
+  fi
+  print -r -- "les $#parties parties : tout passe"
+}
+
 case ${1:-} in
   (--suite) suite ;;
+  (--partie)
+    (( ${parties[(Ie)${2:-}]} )) || { print -u2 "parties : $parties"; return 2 }
+    suite_$2; bilan ;;
   (--collage) suite_collage; bilan ;;
-  ('')      print -u2 "usage: $0 <touches> [--visible] | --suite | --collage"; return 2 ;;
+  ('')      print -u2 "usage: $0 <touches> [--visible] | --suite | --partie <nom> | --collage"; return 2 ;;
   (*)
     local out=$(jigger_type "$1")
     if [[ ${2:-} == --visible ]]; then visible "$out"; else print -r -- "$out"; fi

@@ -31,6 +31,13 @@ shouts less, and it stays readable in terminals that only speak 16 colors.
 
 ### Changed
 
+- **Verbs and options no longer wait for a catalog.** `brew ⇥`, `yay ⇥`, `jg ⇥` and
+  `brew install --⇥` list words that are in no catalog, and `jg list` and `jg outdated`
+  read none either: they used to load every package name of the machine first. Measured
+  on 147,000 pacman and AUR names, whole process: 60 → 5 ms for `yay ⇥`, 81 → 5 ms for
+  `jg ⇥`, 80 → 9 ms for `jg list`. A stale catalog is still refreshed in the background
+  from these lines. The refresh now follows `brew_ttl` everywhere; the popup used to
+  assume 24 hours. (#214)
 - **Title and keys live in the borders.** `╭─ brew install ──── 3/18 ─╮` on top,
   `╰─ ⇥ insert  ↩ execute  ↓ browse  ^G close ─╯` at the bottom. The header line, the
   blank line and the footer are gone: 8 candidates now take 10 lines instead of 13. Both

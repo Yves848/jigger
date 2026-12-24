@@ -177,10 +177,7 @@ func runFacade(argv []string) int {
 		return 2
 	}
 
-	cats := map[string]*pm.Catalog{}
-	for _, m := range capables {
-		cats[m.Cmd()] = m.Load()
-	}
+	cats := facade.Catalogues(verbe, args, capables)
 
 	// resolu accumule les désambiguïsations obtenues au fil des noms : chaque nom ambigu
 	// tranché par l'utilisateur ne lie que lui, jamais les autres noms de la même ligne

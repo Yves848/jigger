@@ -22,13 +22,14 @@ make test            # go test ./...
 go test ./internal/facade -run TestRoutageAmbiguite -v     # un seul test
 make test-shell      # widget zsh dans un vrai pseudo-terminal (tests/zpty.zsh --suite)
 make test-all        # test + test-shell (Windows : test-shell-ps + test-pty, via pwsh)
-make test-golden     # rendu du popup inchangé octet pour octet — À LA MAIN, hors test-all
+make test-golden     # rendu du popup inchangé octet pour octet (dans test-all, hors Windows)
 go vet ./...         # la CI le lance avant go test
 ```
 
 - `make test-all` est la porte de `forge-cycle livrer` (`.claude/verifier.toml`).
-- `test-golden` dépend de la version affichée et du catalogue Homebrew de la machine qui a
-  capturé la référence : `--capturer` avant un chantier de rendu, `--verifier` après.
+- `test-golden` porte son propre catalogue (`tests/golden/catalogue`) : même réponse sur toute
+  machine. Un changement de rendu voulu se recapture dans le même commit
+  (`tests/render-golden.sh --capturer`), et la différence de la référence se relit.
 - Les tests shell exigent `./jigger` compilé (`make build` est une dépendance de la cible).
 - Médias de la doc : `make media` (vhs, ffmpeg, tmux). Sur macOS le binaire pris est celui du
   `PATH` (Homebrew) : `make build && PATH="$PWD:$PATH" ./docs/media/capturer.sh`.

@@ -36,15 +36,18 @@ func fichierCatalogue(cmd string) string { return cmd + "-catalog" }
 // « <nom>-<pkgver>-<pkgrel> ».
 const DossierLocal = "/var/lib/pacman/local"
 
+func veiller(cmd string) {
+	if !pm.Frais(fichierCatalogue(cmd), ttlCatalogue(cmd)) {
+		pm.TriggerWarm()
+	}
+}
+
 // Charger construit le catalogue d'un des deux fournisseurs, sans jamais lancer pacman :
 // un fichier de cache et un readdir. Un cache périmé est utilisé tel quel et déclenche un
 // réchauffement détaché, qui le refera pour la frappe suivante (même règle que brew).
 func Charger(cmd string) *pm.Catalog {
-	lignes, frais := pm.Cached(fichierCatalogue(cmd), ttlCatalogue(cmd))
-	if !frais {
-		pm.TriggerWarm()
-	}
-
+	veiller(cmd)
+	lignes, _ := pm.Cached(fichierCatalogue(cmd), ttlCatalogue(cmd))
 	cat := Relire(lignes, InstallesDe(DossierLocal))
 	if len(lignes) == 0 {
 		// Première utilisation : le réchauffement vient d'être lancé, mais il dure une

@@ -3,9 +3,7 @@ PREFIX ?= $(HOME)/.local
 # Le shell dépend de la plateforme, et avec lui le greffon à installer et la suite à
 # lancer : zsh + Homebrew d'un côté, PowerShell + winget/scoop de l'autre.
 GREFFON := Ajoute dans ~/.zshrc :  source $(CURDIR)/shell/jigger.plugin.zsh
-# test-golden n'est pas de la partie : sa référence est celle d'une machine et d'une
-# version (cf. l'en-tête de tests/render-golden.sh). Il se lance à la main.
-TEST_SHELL := test-shell
+TEST_SHELL := test-golden test-shell
 
 ifeq ($(OS),Windows_NT)
   BINARY := jigger.exe
@@ -35,10 +33,9 @@ test:
 test-shell: build
 	./tests/zpty.zsh --suite
 
-# Le popup ne doit pas bouger d'un octet en français (cf. docs/plans/2026-08-16-i18n.md).
-# Hors de test-all, et à lancer à la main : la référence dépend de la version affichée
-# dans la bannière et du catalogue Homebrew de la machine qui l'a capturée. `--capturer`
-# avant un chantier de rendu, `--verifier` après.
+# Le popup ne doit pas bouger d'un octet sans qu'on l'ait voulu. Le banc porte son propre
+# catalogue (tests/golden/catalogue) : la référence est la même sur toute machine. Un
+# changement de rendu voulu se recapture dans le même commit, avec --capturer.
 test-golden: build
 	./tests/render-golden.sh --verifier
 

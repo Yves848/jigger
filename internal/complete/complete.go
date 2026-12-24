@@ -109,15 +109,31 @@ func Complete(line string) Result { return CompleteAvec(line, false) }
 func CompleteAvec(line string, regex bool) Result {
 	premier, _, _ := strings.Cut(strings.TrimSpace(line), " ")
 	if estFacade(premier) {
-		dispo := managers.Available()
-		cats := map[string]*pm.Catalog{}
-		for _, m := range dispo {
-			cats[m.Cmd()] = m.Load()
-		}
-		return completeFacade(line, dispo, cats, regex)
+		return completerFacade(line, managers.Available(), regex)
 	}
-	m := managers.Detect(line)
-	return completeWith(line, m, m.Load(), regex)
+	return completerNatif(line, managers.Detect(line), regex)
+}
+
+// Un catalogue n'est chargé que si la ligne attend un nom de paquet : `brew ⇥` propose des
+// sous-commandes, `brew install --⇥` des options, et ni les unes ni les autres ne s'y
+// trouvent. Le lire quand même coûtait de 18 à 70 ms par frappe (#214). Son âge, lui, reste
+// surveillé (pm.Veiller) : Load ne sert pas qu'à lire, il demande aussi le réchauffement.
+func completerNatif(line string, m pm.Manager, regex bool) Result {
+	res := completeWith(line, m, m.Load, regex)
+	if res.cat == nil {
+		pm.Veiller(m)
+	}
+	return res
+}
+
+func completerFacade(line string, dispo []pm.Manager, regex bool) Result {
+	res := completeFacade(line, dispo, func(m pm.Manager) *pm.Catalog { return m.Load() }, regex)
+	for _, m := range dispo {
+		if res.catsParPM[m.Cmd()] == nil {
+			pm.Veiller(m)
+		}
+	}
+	return res
 }
 
 // CompleteFacade complète la syntaxe unique : « jg ⇥ » propose les verbes, « jg source ⇥ »
@@ -127,10 +143,12 @@ func CompleteAvec(line string, regex bool) Result {
 // compte : concaténer trois catalogues — 14 401 noms rien que pour winget — puis balayer
 // coûterait le budget de la frappe (cf. spec §5).
 func CompleteFacade(line string, dispo []pm.Manager, cats map[string]*pm.Catalog) Result {
-	return completeFacade(line, dispo, cats, false)
+	return completeFacade(line, dispo, func(m pm.Manager) *pm.Catalog { return cats[m.Cmd()] }, false)
 }
 
-func completeFacade(line string, dispo []pm.Manager, cats map[string]*pm.Catalog, regex bool) Result {
+// completeFacade reçoit de quoi charger un catalogue, pas les catalogues : elle seule sait,
+// une fois la ligne lue, si un gestionnaire en a besoin.
+func completeFacade(line string, dispo []pm.Manager, charger func(pm.Manager) *pm.Catalog, regex bool) Result {
 	var prefix, word string
 	if i := strings.LastIndex(line, " "); i < 0 {
 		word = line
@@ -145,7 +163,7 @@ func completeFacade(line string, dispo []pm.Manager, cats map[string]*pm.Catalog
 
 	res := Result{
 		Prefix: prefix, Word: word, Cmd: "jigger",
-		mgrsParPM: indexParPM(dispo), catsParPM: cats,
+		mgrsParPM: indexParPM(dispo), catsParPM: map[string]*pm.Catalog{},
 	}
 	lw := strings.ToLower(word)
 	filtre := NouveauFiltre(word, regex)
@@ -200,10 +218,11 @@ func completeFacade(line string, dispo []pm.Manager, cats map[string]*pm.Catalog
 		if !ok || liaison.Pool == pm.PoolAucun {
 			continue
 		}
-		cat := cats[m.Cmd()]
+		cat := charger(m)
 		if cat == nil {
 			continue
 		}
+		res.catsParPM[m.Cmd()] = cat
 		vivier := cat.Names
 		if liaison.Pool == pm.PoolInstalles {
 			vivier = cat.InstalledNames()
@@ -241,10 +260,13 @@ func indexParPM(dispo []pm.Manager) map[string]pm.Manager {
 // CompleteWith est Complete sur un gestionnaire et un catalogue donnés (tests, et tout
 // appelant qui a déjà chargé le catalogue).
 func CompleteWith(line string, m pm.Manager, cat *pm.Catalog) Result {
-	return completeWith(line, m, cat, false)
+	return completeWith(line, m, func() *pm.Catalog { return cat }, false)
 }
 
-func completeWith(line string, m pm.Manager, cat *pm.Catalog, regex bool) Result {
+// completeWith n'appelle `charger` que dans la branche des noms de paquets, et laisse
+// Result.cat vide ailleurs : InsertItem rend alors le nom tel quel, ce qu'une sous-commande
+// et une option attendent.
+func completeWith(line string, m pm.Manager, charger func() *pm.Catalog, regex bool) Result {
 	var prefix, word string
 	if i := strings.LastIndex(line, " "); i < 0 {
 		word = line
@@ -293,7 +315,7 @@ func completeWith(line string, m pm.Manager, cat *pm.Catalog, regex bool) Result
 	if isPackage && !sansVerbes && pm.VerbesExhaustifsDe(m) && !pm.VerbeConnu(m, sub) {
 		return Result{
 			Prefix: prefix, Word: word, Cmd: m.Cmd(), Sub: sub, subBrut: subBrut,
-			mgr: m, cat: cat,
+			mgr: m,
 			// Se taire, et non dessiner un cadre vide : la ligne ne regarde pas jigger.
 			Silencieux: true,
 		}
@@ -303,7 +325,7 @@ func completeWith(line string, m pm.Manager, cat *pm.Catalog, regex bool) Result
 		Prefix: prefix, Word: word, Cmd: m.Cmd(), Sub: sub, subBrut: subBrut,
 		// Un fournisseur sans verbes n'a pas de pm.Bindings : rien à exécuter. Le
 		// sélecteur plein écran doit insérer, pas lancer.
-		Executable: isPackage && !sansVerbes, mgr: m, cat: cat,
+		Executable: isPackage && !sansVerbes, mgr: m,
 	}
 	lw := strings.ToLower(word)
 	filtre := NouveauFiltre(word, regex)
@@ -335,6 +357,8 @@ func completeWith(line string, m pm.Manager, cat *pm.Catalog, regex bool) Result
 		}
 	default: // paquet
 		res.Catalogue = true
+		cat := charger()
+		res.cat = cat
 		pool := cat.Names
 		if m.InstalledOnly(sub) {
 			pool = cat.InstalledNames()

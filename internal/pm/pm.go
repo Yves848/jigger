@@ -266,6 +266,28 @@ func Cached(name string, ttl time.Duration) (lines []string, fresh bool) {
 	return SplitLines(data), time.Since(info.ModTime()) < ttl
 }
 
+// Frais dit si un fichier de cache a moins de `ttl`, sans l'ouvrir. Un fichier absent n'est
+// pas frais : c'est justement lui qu'il faut constituer.
+func Frais(name string, ttl time.Duration) bool {
+	info, err := os.Stat(filepath.Join(CacheDir(), name))
+	return err == nil && time.Since(info.ModTime()) < ttl
+}
+
+// Veilleur est le contrat optionnel d'un gestionnaire qui tient des caches : Veiller
+// regarde leur âge, sans les lire, et demande un réchauffement s'ils sont périmés.
+//
+// Load le fait déjà pour qui charge le catalogue. Mais une ligne qui en est aux verbes ou
+// aux options ne le charge plus (#214), et il faut que quelqu'un continue de regarder :
+// sans quoi le catalogue vieillirait en silence chez qui s'arrête à `brew upgrade`.
+type Veilleur interface{ Veiller() }
+
+// Veiller surveille les caches d'un gestionnaire, s'il en tient.
+func Veiller(m Manager) {
+	if v, ok := m.(Veilleur); ok {
+		v.Veiller()
+	}
+}
+
 // Store écrit une liste de noms dans le cache, de façon atomique : un rendu concurrent
 // lit soit l'ancienne liste, soit la nouvelle, jamais un fichier à moitié écrit.
 func Store(name string, lines []string) error {
@@ -328,8 +350,17 @@ func TriggerWarm() {
 		_ = os.Chtimes(stamp, now, now)
 	}
 
+	DemarrerWarm()
+}
+
+// DemarrerWarm lance le réchauffement détaché. C'est une variable pour que les tests
+// puissent constater la demande sans lancer de processus.
+//
+// Un binaire de test n'est pas jigger : `complete.test warm` rejouerait toute la suite,
+// qui relancerait à son tour un réchauffement. La garde ferme cette boucle.
+var DemarrerWarm = func() {
 	exe, err := os.Executable()
-	if err != nil {
+	if err != nil || strings.HasSuffix(strings.TrimSuffix(exe, ".exe"), ".test") {
 		return
 	}
 	cmd := exec.Command(exe, "warm")

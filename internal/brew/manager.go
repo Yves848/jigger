@@ -70,6 +70,14 @@ func (Manager) Available() bool { return filepath.IsAbs(Path()) }
 
 func (Manager) Load() *pm.Catalog { return Load() }
 
+// Veiller : cf. pm.Veilleur.
+func (Manager) Veiller() { veiller() }
+
+// ttlCatalogue rend la durée de validité des listes de noms, déclarée donc réglable : qui
+// « tap » souvent la voudra courte, qui travaille sur une liaison lente la voudra longue
+// (A-14).
+func ttlCatalogue() time.Duration { return config.Duree("brew_ttl", 24*time.Hour) }
+
 // Insert ajoute `--cask` derrière install/reinstall pour un cask pur — sans quoi brew
 // refuse la commande (« use --cask ») —, sauf si la ligne tranche déjà.
 func (Manager) Insert(cat *pm.Catalog, sub, prefix, name string) string {
@@ -97,9 +105,7 @@ func (Manager) Warm(scope pm.Scope) error {
 		warmInstalled()
 		return nil
 	}
-	// Durée déclarée, donc réglable : qui « tap » souvent la voudra courte, qui travaille
-	// sur une liaison lente la voudra longue (A-14).
-	ttl := config.Duree("brew_ttl", 24*time.Hour)
+	ttl := ttlCatalogue()
 	if scope == pm.ScopeAll {
 		ttl = 0
 	}

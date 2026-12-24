@@ -146,18 +146,26 @@ func (Manager) Options(sub string) []string {
 
 func (Manager) InstalledOnly(sub string) bool { return installedOnly[normalise(sub)] }
 
+// Veiller : cf. pm.Veilleur.
+func (Manager) Veiller() {
+	if !pm.Frais(ficCatalogue, ttlCatalogue()) || !pm.Frais(ficInstalles, ttlInstalles) {
+		pm.TriggerWarm()
+	}
+}
+
 // Load construit le catalogue à partir des deux fichiers de cache — et rien d'autre :
 // aucun appel à winget, qui coûterait des secondes à chaque frappe. Un cache périmé est
 // utilisé tel quel, et déclenche un réchauffement pour la frappe suivante.
 func (Manager) Load() *pm.Catalog {
+	Manager{}.Veiller()
 	cat := pm.NewCatalog()
 
-	noms, catalogueFrais := pm.Cached(ficCatalogue, ttlCatalogue())
+	noms, _ := pm.Cached(ficCatalogue, ttlCatalogue())
 	for _, n := range noms {
 		cat.Add(n, pm.BadgeWinget)
 	}
 
-	installes, installesFrais := pm.Cached(ficInstalles, ttlInstalles)
+	installes, _ := pm.Cached(ficInstalles, ttlInstalles)
 	for _, l := range installes {
 		nom, version, _ := strings.Cut(l, "\t")
 		// Un paquet installé qui n'est pas au catalogue vient d'ailleurs (installeur
@@ -170,9 +178,6 @@ func (Manager) Load() *pm.Catalog {
 	}
 
 	cat.Sort()
-	if !catalogueFrais || !installesFrais {
-		pm.TriggerWarm()
-	}
 	if len(noms) == 0 {
 		cat.Note = i18n.T("popup.catalog_winget")
 	}
