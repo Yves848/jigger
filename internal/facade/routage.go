@@ -33,6 +33,36 @@ type Ambiguite struct {
 	Candidats []Candidat
 }
 
+// Catalogues charge ce que Router consultera — et rien quand il n'a pas de nom à résoudre :
+// `jg list` et `jg outdated` lisaient tous les catalogues de la machine sans en regarder un
+// nom, soit 70 ms sur 147 000 paquets (#214). L'âge des caches reste surveillé, ce que Load
+// faisait au passage.
+//
+// La question est posée à TOUS les gestionnaires du verbe, là où Router s'en tient au
+// premier de ceux que --pm a laissés : un plugin peut déclarer « aucun » pour un verbe dont
+// un autre fait résoudre les noms, et un catalogue manquant rendrait ces noms inconnus.
+func Catalogues(v pm.Verb, args []string, mgrs []pm.Manager) map[string]*pm.Catalog {
+	_, noms := partitionner(args)
+	besoin := false
+	for _, m := range mgrs {
+		if b, ok := m.(pm.Bindings); ok && len(noms) > 0 {
+			if liaison, ok := b.Verbs()[v]; ok && liaison.Pool != pm.PoolAucun {
+				besoin = true
+			}
+		}
+	}
+
+	cats := map[string]*pm.Catalog{}
+	for _, m := range mgrs {
+		if besoin {
+			cats[m.Cmd()] = m.Load()
+		} else {
+			pm.Veiller(m)
+		}
+	}
+	return cats
+}
+
 // Router résout chaque nom et rend les cibles. Il rend une Ambiguite — et aucune cible —
 // dès qu'un nom est connu de plusieurs gestionnaires, que forcePM ne tranche pas, et que
 // resolu ne le connaît pas déjà.

@@ -304,3 +304,32 @@ func badge(bucket string) string {
 	}
 	return pm.BadgeOther
 }
+
+// Description la lit dans le manifeste du bucket que l'insertion désignerait : un seul petit
+// fichier, déjà sur le disque.
+func (Manager) Description(nom, _ string) string {
+	if strings.ContainsAny(nom, `/\`) {
+		return ""
+	}
+	chemins := map[string]string{}
+	var buckets []string
+	for _, dir := range bucketDirs(Root()) {
+		chemin := filepath.Join(dir, nom+".json")
+		if _, err := os.Stat(chemin); err == nil {
+			b := bucketName(dir)
+			chemins[b], buckets = chemin, append(buckets, b)
+		}
+	}
+	if len(buckets) == 0 {
+		return ""
+	}
+	sort.Strings(buckets)
+	var m struct {
+		Description string `json:"description"`
+	}
+	brut, err := os.ReadFile(chemins[prioritaire(buckets)])
+	if err != nil || json.Unmarshal(brut, &m) != nil {
+		return ""
+	}
+	return m.Description
+}

@@ -24,24 +24,28 @@ import (
 // couleur par défaut, et des index de sens (3 jaune, 5 magenta, 2 vert, 6 cyan). Un index
 // vide ("") ne pose aucune couleur.
 var (
-	accent    = lipgloss.CompleteColor{TrueColor: "#2DD4BF", ANSI256: "43", ANSI: "6"}  // teal : bordure au focus, ligne courante
-	accentBas = lipgloss.CompleteColor{TrueColor: "#0F766E", ANSI256: "30", ANSI: "6"}  // teal éteint : bordure au repos
-	ink       = lipgloss.CompleteColor{TrueColor: "#EAFBF7", ANSI256: "195", ANSI: ""}  // texte clair (touches, nom courant)
-	fg        = lipgloss.CompleteColor{TrueColor: "#CBD2DE", ANSI256: "188", ANSI: ""}  // texte normal
-	muted     = lipgloss.CompleteColor{TrueColor: "#7C8598", ANSI256: "102", ANSI: ""}  // secondaire (cf. estompe)
-	amber     = lipgloss.CompleteColor{TrueColor: "#F5B841", ANSI256: "215", ANSI: "3"} // formula ◆
-	violet    = lipgloss.CompleteColor{TrueColor: "#B79BFF", ANSI256: "141", ANSI: "5"} // cask ▣
-	green     = lipgloss.CompleteColor{TrueColor: "#4ADE80", ANSI256: "78", ANSI: "2"}  // installé
-	panelBg   = lipgloss.CompleteColor{TrueColor: "#0C131F", ANSI256: "233", ANSI: ""}
-	sepCl     = lipgloss.CompleteColor{TrueColor: "#26374C", ANSI256: "236", ANSI: ""} // bande de la ligne courante au repos
-	bandeVive = lipgloss.CompleteColor{TrueColor: "#134E4A", ANSI256: "236", ANSI: ""} // bande de la ligne courante au focus
+	accent = lipgloss.CompleteColor{TrueColor: "#2DD4BF", ANSI256: "43", ANSI: "6"} // teal : bordure au focus, ligne courante
+	// L'accent, pour des lettres : la partie trouvée d'un nom. Pas de cyan en 16 couleurs, ni
+	// donc sous le thème « terminal » : sur les fonds clairs courants (xterm, GNOME, macOS,
+	// Solarized, Latte…) il ne fait que 2 à 3,3:1, et moins encore là où le terminal éclaircit
+	// ce qui est en gras. Le gras y dit seul la partie trouvée. En 24 bits et en 256 couleurs,
+	// il fait au moins 5:1 sur le panneau et sur les deux bandes.
+	accentLettres = lipgloss.CompleteColor{TrueColor: "#2DD4BF", ANSI256: "43", ANSI: ""}
+	accentBas     = lipgloss.CompleteColor{TrueColor: "#0F766E", ANSI256: "30", ANSI: "6"}  // teal éteint : bordure au repos
+	ink           = lipgloss.CompleteColor{TrueColor: "#EAFBF7", ANSI256: "195", ANSI: ""}  // texte clair (touches, nom courant)
+	fg            = lipgloss.CompleteColor{TrueColor: "#CBD2DE", ANSI256: "188", ANSI: ""}  // texte normal
+	muted         = lipgloss.CompleteColor{TrueColor: "#7C8598", ANSI256: "102", ANSI: ""}  // secondaire (cf. estompe)
+	amber         = lipgloss.CompleteColor{TrueColor: "#F5B841", ANSI256: "215", ANSI: "3"} // formula ◆
+	violet        = lipgloss.CompleteColor{TrueColor: "#B79BFF", ANSI256: "141", ANSI: "5"} // cask ▣
+	green         = lipgloss.CompleteColor{TrueColor: "#4ADE80", ANSI256: "78", ANSI: "2"}  // installé
+	panelBg       = lipgloss.CompleteColor{TrueColor: "#0C131F", ANSI256: "233", ANSI: ""}
+	sepCl         = lipgloss.CompleteColor{TrueColor: "#26374C", ANSI256: "236", ANSI: ""} // bande de la ligne courante au repos
+	bandeVive     = lipgloss.CompleteColor{TrueColor: "#134E4A", ANSI256: "236", ANSI: ""} // bande de la ligne courante au focus
 )
 
 // Largeur intérieure fixe : chaque ligne est complétée à cette largeur.
 const (
-	boxW    = 58
-	rowW    = boxW - 2 // largeur d'une ligne : gouttière de 2 colonnes à droite
-	nameMax = boxW - 12
+	boxW = 58
 	// Les lignes sont désormais jointives (plus d'interligne) : à hauteur de popup
 	// constante, on affiche deux fois plus de candidats.
 	visibleRows = 12
@@ -52,16 +56,6 @@ var (
 	// fin de segment coupe sinon le fond posé par le cadre, et le reste de la ligne
 	// (remplissage compris) s'affiche sur le fond du terminal — d'où une bande visible.
 	base = lipgloss.NewStyle().Background(panelBg)
-
-	// Ligne courante de la vue tabulaire : un simple soulignement. Elle garde exactement
-	// la géométrie d'une ligne ordinaire, donc rien ne se décale quand le curseur bouge.
-	// (Le popup, lui, compose sa ligne courante segment par segment : cf. Frame.renderRow.)
-	selStyle = lipgloss.NewStyle().
-			Foreground(accent).
-			Background(panelBg).
-			Bold(true).
-			Underline(true).
-			Width(rowW)
 
 	// Rappels de touches : la touche en gras, sans fond. Les anciennes pastilles étaient
 	// les blocs les plus contrastés du cadre, pour l'information qui change le moins.
@@ -89,6 +83,14 @@ type itemLigne struct{ complete.Item }
 func (i itemLigne) Cle() string        { return i.Name }
 func (i itemLigne) Cellules() []string { return []string{i.Name} }
 
+func enLignes(items []complete.Item) []Ligne {
+	lignes := make([]Ligne, len(items))
+	for i, it := range items {
+		lignes[i] = itemLigne{it}
+	}
+	return lignes
+}
+
 // Model est le sélecteur.
 type Model struct {
 	title      string
@@ -103,6 +105,16 @@ type Model struct {
 	filtered []complete.Item
 	cursor   int
 	offset   int
+
+	// proposees et toutes ne sont remplies que par AvecTous : ce que montre le sélecteur sans
+	// saisie, et ce parmi quoi il cherche dès qu'il y en a une.
+	proposees, toutes []Ligne
+
+	// decrire dit ce qu'est un candidat. Demandé pour la ligne courante seulement.
+	decrire func(complete.Item) string
+
+	// trouve dit ce que le mot de la ligne avait trouvé dans un nom, tant que rien n'est saisi.
+	trouve func(nom string) (debut, fin int)
 
 	Chosen  *complete.Item // sélection (nil si annulé)
 	Execute bool           // ↩ : la commande est à exécuter
@@ -131,18 +143,23 @@ func New(title string, res complete.Result) Model {
 	ti.PlaceholderStyle = base.Foreground(muted)
 	ti.Focus()
 
-	lignes := make([]Ligne, len(res.Items))
-	for i, it := range res.Items {
-		lignes[i] = itemLigne{it}
-	}
-
 	m := Model{
 		title:      title,
-		liste:      NouvelleListe(lignes, visibleRows),
+		liste:      NouvelleListe(enLignes(res.Items), visibleRows),
 		executable: res.Executable,
 		input:      ti,
+		decrire:    res.Description,
+		trouve:     res.Trouve,
 	}
+	m.liste.exactPremier = true
 	m.sync()
+	return m
+}
+
+// AvecTous donne au sélecteur ce que la ligne n'a pas proposé d'emblée : il s'ouvre sur les
+// candidats du résultat, et cherche parmi `tous` dès qu'un mot est tapé.
+func (m Model) AvecTous(tous []complete.Item) Model {
+	m.proposees, m.toutes = m.liste.toutes, enLignes(tous)
 	return m
 }
 
@@ -161,15 +178,15 @@ func (m *Model) sync() {
 	m.offset = m.liste.Offset()
 }
 
-// modeView affiche le mode de filtre courant, et signale un motif qui ne compile pas.
+// modeFiltre affiche le mode de filtre courant, et signale un motif qui ne compile pas.
 // En mode texte — le comportement historique — rien ne s'affiche : le sélecteur reste
 // exactement ce qu'il était pour qui ne se sert pas des expressions rationnelles.
-func (m Model) modeView() string {
-	if m.liste.Mode() == FiltreSousChaine {
+func modeFiltre(l *Liste) string {
+	if l.Mode() == FiltreSousChaine {
 		return ""
 	}
 	s := filterHint.Render("  [" + i18n.T("table.moderegex") + "]")
-	if !m.liste.Valide() {
+	if !l.Valide() {
 		s += base.Foreground(amber).Render(" " + i18n.T("table.badregex"))
 	}
 	return s
@@ -177,6 +194,12 @@ func (m Model) modeView() string {
 
 // applyFilter conserve son nom : les tests du sélecteur l'appellent directement.
 func (m *Model) applyFilter() {
+	if m.toutes != nil {
+		m.liste.toutes = m.toutes
+		if strings.TrimSpace(m.input.Value()) == "" {
+			m.liste.toutes = m.proposees
+		}
+	}
 	m.liste.Filtrer(m.input.Value())
 	m.sync()
 }
@@ -267,7 +290,17 @@ func (m Model) View() string {
 
 	filtre := ""
 	if !m.SansFiltre {
-		filtre = filterHint.Render("› ") + m.input.View() + m.modeView()
+		filtre = filterHint.Render("› ") + m.input.View() + modeFiltre(m.liste)
+	}
+
+	description := ""
+	if m.cursor < len(m.filtered) {
+		description = m.decrire(m.filtered[m.cursor])
+	}
+
+	trouve := m.trouve
+	if strings.TrimSpace(m.input.Value()) != "" {
+		trouve = m.liste.Trouve
 	}
 
 	return Frame{
@@ -279,6 +312,9 @@ func (m Model) View() string {
 		Empty:      videDuFiltre(m.input.Value()),
 		Keys:       keys,
 		Focused:    true, // le sélecteur plein écran possède le clavier, par construction
+
+		Trouve:      trouve,
+		Description: description,
 	}.Render()
 }
 

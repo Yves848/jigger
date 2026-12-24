@@ -43,7 +43,10 @@ nothing but the package manager itself.
 - **Context-aware completion**
   - first word → subcommands (`install`, `uninstall`, `search`…);
   - after `install`, `show`, `info`… → **all** known packages;
-  - after `uninstall`, `upgrade`, `pin`… → only **installed** packages;
+  - after `uninstall`, `pin`, `list`… → only **installed** packages;
+  - after `upgrade` → only the **outdated** ones, as `old → new`. Type a name and every
+    installed package is searched: the list comes from the last check, and a package it
+    does not know yet must stay within reach;
   - after `-` → the subcommand's **options** (`winget install --exact`,
     `brew list --versions`…).
 - **An SSH server picker**: type `ssh `, `scp ` or `sftp ` and the popup offers the hosts
@@ -56,6 +59,8 @@ nothing but the package manager itself.
 - **Badges** and an **"installed" indicator** in the picker: ◆ for the ordinary case
   (formula, catalog package on winget, `main` bucket), ▣ for the other one (cask,
   application detected outside the catalog, third-party bucket).
+- **What the current candidate is**: its row shows the package's description, for Homebrew,
+  the Arch repositories and scoop. The AUR and winget lists only give names.
 - **Automatic corrections** — the kind that prevent a broken command:
   - brew: picking a "pure" cask behind `install`/`reinstall` inserts `--cask <name>`;
   - scoop: a name present in several buckets is inserted qualified, `main/flux`;
@@ -167,6 +172,10 @@ typed. One exception: on an empty word, while the popup doesn't hold the keyboar
 has been chosen yet, so the line goes as typed. `brew uninstall ␣⏎` (␣: the space) used
 to remove the first installed package in alphabetical order; `brew upgrade ␣⏎` upgraded
 that one package only. `↓` then `⏎`, or `⇥`, still pick the current candidate.
+
+**When no package name starts with the word, the popup lists those that contain it**: `brew
+install player` shows 28 names instead of none. Nothing is chosen until `↓` enters the list,
+so `⏎` runs the line exactly as typed: a typing mistake never installs a stranger.
 
 **Pasting is not typing**: pasted text doesn't open the popup, neither while it arrives nor
 once it is there, and `⏎` runs it exactly as pasted. The next key that changes the line
@@ -366,6 +375,10 @@ $ jg outdated --json
 ]
 ```
 
+In a terminal, `jg outdated` also shows what changes: the installed version is dimmed, the
+new one is green from the first part that differs, and a total follows. A pipe, a file and
+`NO_COLOR` get the plain table above.
+
 And an example of raw relay, on `info` (never normalized) — truncated here, but every
 line below is what `brew info fd` actually prints:
 
@@ -397,7 +410,7 @@ yes (the line open by default is *cancel*).
 $ jg install Some.Package
 jigger (winget): this command requires administrator privileges.
 ╭──────────────────────────────────────────────────────────╮
-│❯ Run as administrator?                      jigger 0.21.0│
+│❯ Run as administrator?                      jigger 0.23.0│
 │  •  cancel                                               │
 │  •  run it in an elevated window                         │
 │                                                          │
@@ -685,6 +698,12 @@ kept in a cache and rebuilt by `jigger warm`, which `render` launches detached t
 moment it finds them stale. The catalog is obtained by searching for `.`: the dot that
 separates publisher from package in every identifier from the official source
 (`Git.Git`, `Microsoft.PowerShell`) — that is, here, 14,401 names.
+
+The list of outdated packages is a cache too, on every manager but scoop. `jigger warm` and
+the prompt block write it; `upgrade ⇥` reads it, checks each entry against what is installed
+now, and asks for a new one after an hour. After a day without a refresh it is ignored, and
+`upgrade ⇥` offers every installed package. On Arch, it needs `checkupdates`
+(`pacman-contrib`) to say that nothing is pending: `pacman -Qu` only knows the last `-Sy`.
 
 ## Tests
 

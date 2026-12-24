@@ -141,6 +141,29 @@ check 'deux ↑ rendent le clavier' $e '↓ parcourir'
 $e = ecran 'winget install Git.\x1b[B\x1b[B\t'
 check '⇥ insère le candidat visé' $e 'PS> winget install Git.MinGit'
 
+Write-Host "`n→ rien ne commence par le mot : ceux qui le contiennent, sans en choisir un (#220)"
+# « ozilla.Firefox » : personne ne publie sous ce nom, et Mozilla.Firefox le contient. Le
+# profil remplace winget par une fonction qui dit ce qu'elle a reçu : rien ne s'installe.
+$rcPartout = Join-Path ([IO.Path]::GetTempPath()) 'jigger-pty-rc-partout.ps1'
+(Get-Content -Raw $rc) + "`nfunction global:winget { 'CMD:[' + (`$args -join ' ') + ']' }" | Set-Content -Path $rcPartout
+function partout([string]$Touches) {
+    $out = & $harnais -rc $rcPartout -rows 16 -cols 66 -keys ('\r\r\r\r' + $Touches) `
+        -settle 3s -pause 250ms -last 1500ms -screen 2>$null
+    return ($out -join "`n")
+}
+$e = partout 'winget install ozilla.Firefo'
+check 'les noms sont proposés'   $e 'Mozilla.Firefox'
+check 'le pied dit pourquoi'     $e 'contient « ozilla.Firefo »'
+$e = partout 'winget install ozilla.Firefo\r'
+check '⏎ laisse la ligne'        $e 'CMD:[install ozilla.Firefo]'
+$e = partout 'winget install ozilla.Firefo\t\r'
+check '⇥ ne choisit rien'        $e 'CMD:[install ozilla.Firefo]'
+$e = partout 'winget install ozilla.Fir\x1b[Befo\r'
+check 'taper après ↓ non plus'   $e 'CMD:[install ozilla.Firefo]'
+$e = partout 'winget install ozilla.Firefo\x1b[B\r'
+check '↓ puis ⏎ prend le nom'    $e 'CMD:[install Mozilla.Firefox'
+Remove-Item -Force $rcPartout -ErrorAction SilentlyContinue
+
 Write-Host "`n→ la liste de prédictions de PSReadLine cède la place au popup"
 # ListView se dessine exactement là où le cadre se dessine : les deux se disputeraient les
 # mêmes lignes à chaque frappe, et l'écran scintillerait. jigger range la vue le temps du

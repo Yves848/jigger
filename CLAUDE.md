@@ -22,13 +22,14 @@ make test            # go test ./...
 go test ./internal/facade -run TestRoutageAmbiguite -v     # un seul test
 make test-shell      # widget zsh dans un vrai pseudo-terminal (tests/zpty.zsh --suite)
 make test-all        # test + test-shell (Windows : test-shell-ps + test-pty, via pwsh)
-make test-golden     # rendu du popup inchangé octet pour octet — À LA MAIN, hors test-all
+make test-golden     # rendu du popup inchangé octet pour octet (dans test-all, hors Windows)
 go vet ./...         # la CI le lance avant go test
 ```
 
 - `make test-all` est la porte de `forge-cycle livrer` (`.claude/verifier.toml`).
-- `test-golden` dépend de la version affichée et du catalogue Homebrew de la machine qui a
-  capturé la référence : `--capturer` avant un chantier de rendu, `--verifier` après.
+- `test-golden` porte son propre catalogue (`tests/golden/catalogue`) : même réponse sur toute
+  machine. Un changement de rendu voulu se recapture dans le même commit
+  (`tests/render-golden.sh --capturer`), et la différence de la référence se relit.
 - Les tests shell exigent `./jigger` compilé (`make build` est une dépendance de la cible).
 - Médias de la doc : `make media` (vhs, ffmpeg, tmux). Sur macOS le binaire pris est celui du
   `PATH` (Homebrew) : `make build && PATH="$PWD:$PATH" ./docs/media/capturer.sh`.
@@ -50,7 +51,12 @@ Deux contrats distincts, volontairement indépendants (ADR-0002) :
 
 - **`pm.Manager`** (`internal/pm`) — *observation* : `Subcommands`, `Options`, `InstalledOnly`,
   `Load`, `Insert`, `Warm`. Il ne fait que répondre à des questions. Implémenté par
-  `internal/{brew,winget,scoop,pacman,ssh}`.
+  `internal/{brew,winget,scoop,pacman,ssh}`. La complétion n'appelle pas `Load` mais
+  `pm.Chercher`, qui rend un catalogue **partiel**, cherché dans un fichier trié (ADR-0013) :
+  un tri faux y ferait disparaître des candidats, seul `pm.StoreTrie` écrit ces fichiers.
+  Trois contrats facultatifs s'y ajoutent, chacun nourri par `warm` : `pm.Chercheur`,
+  `pm.Retardataire` (ce que `upgrade ⇥` propose) et `pm.Descripteur` (la description du
+  candidat courant).
 - **`pm.Bindings`** — *action* : table déclarative `verbe → Binding{Native|Build|Direct}`, et un
   moteur unique (`internal/facade`) qui construit l'argv, exécute et normalise. Ajouter un
   verbe = ajouter une ligne à la table du gestionnaire (`verbs.go`), pas du code par verbe.
@@ -81,7 +87,7 @@ cadre (ADR-0006) — pas de boîte vide qui clignote quand `~/.ssh/config` n'exi
 ## Documentation
 
 Tout vit sous `docs/` **dans ce dépôt** (le coffre Obsidian y accède par lien symbolique —
-n'écrire jamais dans le coffre) : `adr/` (12 décisions, à lire avant de toucher un contrat),
+n'écrire jamais dans le coffre) : `adr/` (13 décisions, à lire avant de toucher un contrat),
 `plans/`, `specs/` (pas `docs/superpowers/`), `historique/AAAA-MM-JJ.md` (journal, skill
 `historiser`), `architecture/`, `fr/` (versions françaises des guides). README et guides sont
 bilingues ; les bannières « jigger X.Y.Z » (README ×2, guides ×2, site ×2) suivent `var version`
@@ -104,5 +110,5 @@ Détail dans `.claude/forge.md` — à lire avant tout geste de release. L'essen
 ## Déploiement pour test
 
 Après chaque changement, déployer une version à éprouver sans le demander : macOS en local
-(`make install`) ; le conteneur Arch `192.168.50.18` pour pacman ; la VM Windows pour
+(`make install`) ; le conteneur Arch du homelab pour pacman ; la VM Windows pour
 scoop/winget. Dire en une ligne comment l'essayer.

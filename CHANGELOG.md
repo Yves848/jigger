@@ -11,26 +11,88 @@ lives in the git history.
 
 ## [Unreleased]
 
-The popup, redrawn. It shows up at every keystroke, so it now takes three lines less and
-shouts less, and it stays readable in terminals that only speak 16 colors.
+## [v0.23.0] — 2026-12-24
+
+The popup, redrawn, and ten times faster on a large catalog. It shows up at every keystroke,
+so it now takes three lines less and shouts less, stays readable in terminals that only speak
+16 colors, and no longer rebuilds the whole catalog to show eight names. It also says more:
+what a package is, which letters matched, what is outdated.
 
 ### Added
 
+- **When no name starts with the word, the popup lists the names that contain it.** `brew
+  install player` said that nothing starts with "player" while 28 packages contain it; it now
+  shows them, with `contains "player"` in the bottom border. **None is chosen until `↓` enters
+  the list**: `⏎` runs the line exactly as typed and `⇥` goes back to the shell, under zsh and
+  under PowerShell. As soon as one name starts with the word, nothing changes. In a shell
+  that is still running the plugin of the previous version, the popup answers as before.
+  (#220)
+- **The letters you typed stand out in each name**, in bold and in the accent color, in the
+  popup and in the full-screen picker. With the regex filter, it is the part the pattern
+  matched. On the current row the rest of the name is no longer bold, so that bold keeps
+  telling the two apart. With `JIGGER_THEME=terminal` and in 16 colors, bold comes alone:
+  measured on the usual light palettes, cyan letters have a contrast of 2 to 3.3 on their
+  background. (#221)
+- **`jg outdated` shows what changes.** In a terminal, the installed version is dimmed and the
+  new one is green from the first part that differs, so a major upgrade no longer looks like
+  a patch; a total follows, with the command that upgrades everything when there is one.
+  Everywhere else — a pipe, a file, `--json`, `NO_COLOR` — the output is the same as before,
+  byte for byte. (#222)
+- **The current row says what the package is.** Its description takes the empty space to the
+  right of the name, in the popup and in the full-screen picker, and gives way first: the
+  name, the version and the size of the frame do not change. Homebrew descriptions come from
+  `brew desc` (0.2 s, no network), those of the Arch repositories from `pacman -Ss`, both in
+  the background; scoop's are read from the manifest. The AUR and winget lists have none, and
+  neither do Homebrew's fonts. (#218)
 - **A popup in your terminal's colors: `JIGGER_THEME=terminal`** (or `theme = terminal` in
   `jigger config`). The default `jigger` theme keeps its dark panel, which is what keeps
   its fixed colors readable everywhere — and what pops a dark slab under every keystroke
   on a light theme. `terminal` drops the panel and the fixed colors on every terminal, 24
   bits included: your default text, faint for secondary text, and your theme's yellow,
   magenta, green and cyan for ◆, ▣, ● and the accent. The current line has no band then:
-  the `▌` marker carries the state, faint at rest, cyan with the name in bold when the
-  popup has the keyboard. The binary reads the setting on every call, so the full-screen
-  picker, the disambiguation and elevation prompts, the paged view and the settings
-  screen follow too, and a change shows at the next keystroke. Under zsh, a
+  the `▌` marker carries the state, faint at rest, cyan when the popup has the keyboard. The
+  binary reads the setting on every call, so the full-screen picker, the disambiguation and
+  elevation prompts, the paged view and the settings screen follow too, and a change shows at
+  the next keystroke. Under zsh, a
   `JIGGER_THEME=terminal` set before the `source` without `export` is exported by the
   plugin.
 
 ### Changed
 
+- **On Arch, `⇥` and `⏎` now take the repository package first.** Among the names that match
+  the typed word, those of the repositories come before those of the AUR: `yay -S fire` put
+  firefox 48th, behind forty variants, and puts it 3rd; ripgrep goes from 20th to 3rd for
+  `rip`. **The first candidate is not the same as before**, so neither is what `⇥` inserts
+  and what `⏎` runs. A name typed in full always comes first, AUR included. Lists of
+  installed packages stay alphabetical. The popup and the full-screen picker share the
+  order. (#219)
+- **`upgrade ⇥` lists what is outdated, as `old → new`**, instead of every installed
+  package: `brew upgrade`, `winget upgrade`, `scoop update`, `yay -Qu` and `jg upgrade`. The
+  names come from the check jigger already made for the prompt counter, now also made by
+  `jigger warm`; no package manager runs while you type. A package you have just upgraded
+  leaves the list at once. The list can be an hour old, so it never has the last word: type
+  a name and every installed package is searched, and without a recent list the popup is the
+  one of before. Held packages (`brew pin`, `scoop hold`, `IgnorePkg`) are not listed. The
+  full-screen picker follows the same rule. (#216)
+- **The paged view has the frame of the popup.** `jg list`, `jg search`, `jg outdated`,
+  `jg source` and `--select` show the command, the number of selected rows and your position
+  in the list (`4/250`) in the top border, the keys in the bottom one, the same `▌` band on
+  the current row, and a mark on the right border for the place in the list. The filter mode
+  is written only while regex is on. What goes to a pipe has not changed. (#217)
+- **Verbs and options no longer wait for a catalog.** `brew ⇥`, `yay ⇥`, `jg ⇥` and
+  `brew install --⇥` list words that are in no catalog, and `jg list` and `jg outdated`
+  read none either: they used to load every package name of the machine first. Measured
+  on 147,000 pacman and AUR names, whole process: 60 → 5 ms for `yay ⇥`, 81 → 5 ms for
+  `jg ⇥`, 80 → 9 ms for `jg list`. A stale catalog is still refreshed in the background
+  from these lines. The refresh now follows `brew_ttl` everywhere; the popup used to
+  assume 24 hours. (#214)
+- **Typing a package name costs the same on a large catalog as on a small one.** `jigger
+  warm` now writes one sorted file per package manager, and each keystroke looks up the
+  names that start with the word instead of rebuilding the whole catalog. On the same
+  147,000 names, whole process: 64 → 5 ms for `yay -S fire`, 81 → 6 ms for `jg install
+  fire`, 23 → 5 ms for `brew install fire`. The candidates, their order and their marks do
+  not change. The first keystrokes after the update still use the files of the previous
+  version while the new ones are written. (#215)
 - **Title and keys live in the borders.** `╭─ brew install ──── 3/18 ─╮` on top,
   `╰─ ⇥ insert  ↩ execute  ↓ browse  ^G close ─╯` at the bottom. The header line, the
   blank line and the footer are gone: 8 candidates now take 10 lines instead of 13. Both
@@ -45,9 +107,9 @@ shouts less, and it stays readable in terminals that only speak 16 colors.
   cask): it used to turn gray or teal on the very line where the type decides what ⇥
   inserts.
 - **Empty frames say what was searched, and how to get out.**
-  - `no matches` is now `nothing starts with "zzqxw"`, with `^R search anywhere` in the
-    bottom border, since the regex mode matches anywhere in the name. In regex mode, the
-    message is `nothing matches "…"`, with `^R search from the start`.
+  - `no matches` is now `nothing starts with "--zz"` for a verb or an option, and `no name
+    contains "zzqxw"` for a package. In regex mode, the message is `nothing matches "…"`,
+    with `^R search from the start`.
   - A regex that doesn't compile says `invalid pattern: "fire("`. It used to claim there
     were no matches.
   - The catalog-too-big invitation reads `16,449 packages — start typing`, with the
@@ -61,6 +123,17 @@ shouts less, and it stays readable in terminals that only speak 16 colors.
 
 ### Fixed
 
+- **zsh: `⏎` and `⇥` no longer take the candidate of the previous word.** When the terminal
+  was late once to say where its cursor was, the popup kept describing the line without its
+  last letter, and `⏎` ran that candidate: `brew install play` could start `brew install
+  plan9port`. The line is now looked up again first. (#220)
+- **PowerShell: `⏎` reads the popup after it has caught up with the line**, not before: typed
+  fast after a space, a verb could run without being completed. (#220)
+- **Paged view: one line per row, whatever its width.** The current row carried the width of
+  the popup, so past 56 columns it wrapped and pushed the rows below at each move. The widest
+  column now shrinks to fit the terminal, the headers sit above their cells, and French says
+  « 1 cochée ». Filtering from the bottom of a long list also fills the window again, in the
+  full-screen picker too: it used to show the last match alone. (#212)
 - **zsh: settings read by the binary now reach it without `export`.** The guides say to
   write `JIGGER_PAGER=0` before the `source`, and that did nothing: a shell variable stops
   at the shell, so `jg list` still paged. `JIGGER_CACHE_DIR=/x` was worse, since the plugin

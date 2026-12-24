@@ -4,6 +4,9 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
+
+	"gitlab.yg-devworks.com/yves/jigger/internal/pm"
 )
 
 // Outdated compte les applications scoop dont le bucket annonce une autre version que
@@ -12,6 +15,27 @@ import (
 // donc datée du dernier `scoop update`, exactement comme `brew outdated` l'est du
 // dernier `brew update`.
 func Outdated() (int, error) { return OutdatedIn(Root(), GlobalRoot()) }
+
+// MetAJour : cf. pm.Retardataire.
+func (Manager) MetAJour(sub string) bool {
+	return strings.EqualFold(sub, "update") || sub == "upgrade" // le second est le verbe de la façade
+}
+
+// Retards compare les manifestes installés à ceux des buckets, sur le disque : pas de cache,
+// donc rien à recouper.
+func (Manager) Retards() pm.Retards {
+	apps, err := OutdatedApps()
+	if err != nil {
+		return nil
+	}
+	retards := make(pm.Retards, len(apps))
+	for _, a := range apps {
+		if _, vu := retards[a.Nom]; !vu {
+			retards[a.Nom] = pm.Retard{Ancienne: a.Installee, Nouvelle: a.Disponible, Badge: badge(a.Bucket)}
+		}
+	}
+	return retards
+}
 
 // OutdatedIn est Outdated sur des racines données (tests). `root` fournit les buckets ;
 // les applications sont comptées dans les deux racines.

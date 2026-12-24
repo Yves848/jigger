@@ -70,6 +70,17 @@ func (Manager) Available() bool { return filepath.IsAbs(Path()) }
 
 func (Manager) Load() *pm.Catalog { return Load() }
 
+// Chercher : cf. pm.Chercheur.
+func (Manager) Chercher(r pm.Recherche) *pm.Catalog { return Chercher(r) }
+
+// Veiller : cf. pm.Veilleur.
+func (Manager) Veiller() { veiller() }
+
+// ttlCatalogue rend la durée de validité des listes de noms, déclarée donc réglable : qui
+// « tap » souvent la voudra courte, qui travaille sur une liaison lente la voudra longue
+// (A-14).
+func ttlCatalogue() time.Duration { return config.Duree("brew_ttl", 24*time.Hour) }
+
 // Insert ajoute `--cask` derrière install/reinstall pour un cask pur — sans quoi brew
 // refuse la commande (« use --cask ») —, sauf si la ligne tranche déjà.
 func (Manager) Insert(cat *pm.Catalog, sub, prefix, name string) string {
@@ -97,16 +108,22 @@ func (Manager) Warm(scope pm.Scope) error {
 		warmInstalled()
 		return nil
 	}
-	// Durée déclarée, donc réglable : qui « tap » souvent la voudra courte, qui travaille
-	// sur une liaison lente la voudra longue (A-14).
-	ttl := config.Duree("brew_ttl", 24*time.Hour)
+	ttl := ttlCatalogue()
 	if scope == pm.ScopeAll {
 		ttl = 0
 	}
-	cachedLines("formulae", ttl, "formulae")
-	cachedLines("casks", ttl, "casks")
+	formulae := cachedLines("formulae", ttl, "formulae")
+	casks := cachedLines("casks", ttl, "casks")
 	warmInstalled()
-	return nil
+	if scope == pm.ScopeAll || !pm.RetardsFrais("brew") {
+		warmRetards()
+	}
+	if len(formulae)+len(casks) == 0 {
+		return nil // brew n'a rien dit : un index vide passerait pour un catalogue à jour
+	}
+	err := pm.StoreTrie(ficIndex, fusionner(formulae, casks))
+	warmDescriptions()
+	return err
 }
 
 // Le gestionnaire déclare ses réglages : l'écran de configuration en dérive sa mise en

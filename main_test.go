@@ -248,6 +248,75 @@ func TestRenderEnterAuMotVide(t *testing.T) {
 	}
 }
 
+// Quand rien ne commence par le mot, les noms qui le contiennent sont montrés, et aucun
+// n'est courant : ⏎ laisse la ligne telle quelle (#220). C'est la garde qui empêche une
+// faute de frappe d'installer un inconnu ; elle tient en trois champs, sel, enter et left.
+func TestRenderPartoutNeDesigneRien(t *testing.T) {
+	t.Setenv("JIGGER_LANG", "fr")
+	i18n.Recharger()
+	defer i18n.Recharger()
+	t.Setenv("JIGGER_CACHE_DIR", t.TempDir())
+	t.Setenv("HOMEBREW_PREFIX", t.TempDir())
+	t.Setenv("PATH", "")
+	for nom, lignes := range map[string][]string{
+		"formulae": {"dmidiplayer", "mplayer", "wget"}, "casks": {"5kplayer", "vlc"},
+	} {
+		if err := pm.Store(nom, lignes); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	const tapee = "left=brew install player"
+	cas := []struct {
+		nom, partout, ligne, sel, focus string
+		meta, cadre                     string
+	}{
+		{"rien de choisi", "1", "brew install player", "-1", "false",
+			"count=3\tsel=-1\texec=1\tenter=0\t" + tapee, "contient « player »  ↓ parcourir  ^G fermer"},
+		{"le premier n'est pas choisi pour autant", "1", "brew install player", "0", "false",
+			"count=3\tsel=-1\texec=1\tenter=0\t" + tapee, "–/3"},
+		{"tapé après ↓", "1", "brew install player", "-1", "true",
+			"count=3\tsel=-1\texec=1\tenter=0\t" + tapee, "contient « player »  ↓ parcourir  ^G fermer"},
+		{"↓", "1", "brew install player", "0", "true",
+			"count=3\tsel=0\texec=1\tenter=1\tleft=brew install --cask 5kplayer", "↩ exécuter  ↑↓ naviguer"},
+		{"↓↓", "1", "brew install player", "1", "true",
+			"count=3\tsel=1\texec=1\tenter=1\tleft=brew install dmidiplayer", "2/3"},
+		{"au-delà de la liste", "1", "brew install player", "9", "true",
+			"count=3\tsel=2\texec=1\tenter=1\tleft=brew install mplayer", "3/3"},
+		{"rien nulle part", "1", "brew install zzqxw", "-1", "false",
+			"count=0\tsel=-1\texec=1\tenter=1\tleft=brew install zzqxw", "aucun nom ne contient « zzqxw »"},
+		// Une liste ordinaire ne bouge pas : son premier candidat reste désigné.
+		{"liste ordinaire", "1", "brew install w", "-1", "false",
+			"count=1\tsel=0\texec=1\tenter=1\tleft=brew install wget", "⇥ insérer  ↩ exécuter  ↓ parcourir"},
+		// Un greffon d'avant n'annonce rien : il ne sait pas qu'une ligne peut n'être pas
+		// choisie, et prendrait la première. Il reçoit la réponse d'avant.
+		{"greffon d'avant", "", "brew install player", "0", "true",
+			"count=0\tsel=-1\texec=1\tenter=1\t" + tapee, "rien ne commence par « player »"},
+	}
+	for _, c := range cas {
+		t.Setenv("JIGGER_PARTOUT", c.partout)
+		sortie := capturerStdout(t, func() {
+			runRender([]string{"--line", c.ligne, "--sel", c.sel, "--focus=" + c.focus, "--color", "never"})
+		})
+		meta, cadre, _ := strings.Cut(sortie, "\n")
+		if meta != c.meta {
+			t.Errorf("%s\n  obtenu  %q\n  attendu %q", c.nom, meta, c.meta)
+		}
+		if !strings.Contains(cadre, c.cadre) {
+			t.Errorf("%s : « %s » absent du cadre\n%s", c.nom, c.cadre, cadre)
+		}
+	}
+
+	// En regex, le motif cherche déjà partout : la règle ne s'y ajoute pas.
+	t.Setenv("JIGGER_PARTOUT", "1")
+	sortie := capturerStdout(t, func() {
+		runRender([]string{"--line", "brew install player", "--regex", "--color", "never"})
+	})
+	if !strings.HasPrefix(sortie, "count=3\tsel=0\texec=1\tenter=1\t") {
+		t.Errorf("regex : %q", sortie)
+	}
+}
+
 // Le pendant : dès que la configuration existe, le cadre revient. Sans lui, faire taire
 // jigger en toutes circonstances passerait pour une correction.
 func TestRenderDessineUnCadreQuandLaConfigurationExiste(t *testing.T) {
@@ -432,6 +501,9 @@ func TestEtatVide(t *testing.T) {
 		{"option : pas de ^R", complete.Result{Word: "--zz"}, true,
 			"rien ne commence par « --zz »", ""},
 		{"mot vide", complete.Result{Catalogue: true}, false, "rien à proposer", ""},
+		// Cherché partout, et rien : ^R chercherait au même endroit.
+		{"rien nulle part", complete.Result{Word: "zzqxw", Catalogue: true, Partout: true}, false,
+			"aucun nom ne contient « zzqxw »", ""},
 		{"note du gestionnaire", complete.Result{Word: "fd", Catalogue: true, Note: "catalogue en préparation…"}, false,
 			"catalogue en préparation…", ""},
 	}
@@ -445,6 +517,58 @@ func TestEtatVide(t *testing.T) {
 			t.Errorf("%s : touches %v, attendu aucune", c.nom, touches)
 		case c.touche != "" && (len(touches) != 1 || touches[0].Key != "^R" || touches[0].Label != c.touche):
 			t.Errorf("%s : touches %v, attendu ^R %s", c.nom, touches, c.touche)
+		}
+	}
+}
+
+// Hors d'un terminal, `outdated` rend exactement ce qu'il a toujours rendu : ni couleur ni
+// total, sans quoi le script qui lit cette sortie casse sans rien dire. Les octets attendus
+// sont ceux de la version 0.22.1.
+func TestOutdatedRedirigeNeBougePas(t *testing.T) {
+	racine := t.TempDir()
+	for chemin, contenu := range map[string]string{
+		"apps/ripgrep/current/manifest.json": `{"version":"14.1.0"}`,
+		"apps/ripgrep/current/install.json":  `{"bucket":"main"}`,
+		"buckets/main/bucket/ripgrep.json":   `{"version":"15.1.0"}`,
+	} {
+		complet := filepath.Join(racine, filepath.FromSlash(chemin))
+		if err := os.MkdirAll(filepath.Dir(complet), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(complet, []byte(contenu), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("SCOOP", racine)
+	t.Setenv("SCOOP_GLOBAL", filepath.Join(racine, "aucun"))
+	t.Setenv("JIGGER_LANG", "en")
+	// Ce qui pourrait faire croire à un terminal en couleur.
+	t.Setenv("NO_COLOR", "")
+	t.Setenv("COLORTERM", "truecolor")
+	t.Setenv("TERM", "xterm-256color")
+	t.Setenv("CLICOLOR_FORCE", "1")
+	i18n.Recharger()
+	t.Cleanup(i18n.Recharger)
+
+	for _, c := range []struct {
+		argv    []string
+		attendu string
+	}{
+		{[]string{"outdated", "--pm", "scoop"},
+			"PACKAGE  CURRENT  AVAILABLE  SOURCE\nripgrep  14.1.0   15.1.0     main\n"},
+		{[]string{"outdated", "--pm", "scoop", "--json"}, `[
+  {
+    "name": "ripgrep",
+    "version": "14.1.0",
+    "available": "15.1.0",
+    "kind": "S",
+    "source": "main",
+    "pm": "scoop"
+  }
+]`},
+	} {
+		if out := capturerStdout(t, func() { runFacade(c.argv) }); out != c.attendu {
+			t.Errorf("%v rend\n%q\nattendu\n%q", c.argv, out, c.attendu)
 		}
 	}
 }

@@ -12,7 +12,7 @@ command, a frame appears under the prompt and tracks your keystrokes.
 ```
 ❯ brew install fire
 ╭──────────────────────────────────────────────────────────╮
-│❯ brew install                               jigger 0.21.0│
+│❯ brew install                               jigger 0.23.0│
 │  ▣  firealpaca                                           │
 │  ▣  firebase-admin                                       │
 │  ◆  firebase-cli                                         │
@@ -232,7 +232,7 @@ command's output cuts the frame in two.
 ## 4. Check that it works
 
 ```sh
-jigger --version        # → jigger 0.21.0, or newer
+jigger --version        # → jigger 0.23.0, or newer
 ```
 
 Open a fresh shell and type `brew ins` (`pacman ins` on Arch, `winget ins` on Windows)
@@ -261,7 +261,7 @@ brew list --              list's own options
 pacman -S ripg            same idea, on Arch: the flag is the verb
 pacman -R rip             -R, -Rns… → installed packages only
 pacman -Q --              the options of -Q
-yay -S visual             repositories *and* the AUR, in a single list
+yay -S visual             repositories, then the AUR, in a single list
 winget install Git.       same idea, on Windows
 scoop uninstall 7z
 ```
@@ -296,6 +296,10 @@ installed — and ▣ an AUR one. ⇥ on the first row inserts
 repository *and* the AUR, and an unqualified `yay -S` would stop to ask which one you
 meant.
 
+Repository packages come first, then the AUR, each in alphabetical order: `yay -S fire`
+starts with `firecracker` and `firefox`, not with the forty variants of the AUR. A name
+typed in full always comes first, wherever it lives.
+
 | Key | Effect |
 |---|---|
 | `⇥` | inserts the current candidate |
@@ -306,13 +310,20 @@ meant.
 | `^G` | closes the popup for the current line (`⇥` reopens it) |
 | `^R` | switches the filter between plain text and regex. The frame's title shows `[regex]` while it is on, and the key goes back to the shell's reverse history search whenever the popup isn't up. Under PowerShell, a profile that binds `^R` after the import takes it back — see § 3 |
 
-Four things worth knowing, most of what makes this comfortable:
+Five things worth knowing, most of what makes this comfortable:
 
 - **`⏎` completes, then runs — in the same keystroke.** `winget li ⏎` runs `winget list`:
   that's `⇥` you no longer have to type, and it holds at every level — verb, sub-verb,
   option, package name. Pressing `⏎` means "go", and the line goes: completed if a
   candidate was designated, as typed otherwise. `^G` closes the popup for the current line
   if you want to run exactly what you typed.
+- **When nothing starts with your word, the names that contain it are listed.** `brew
+  install player` has no name to complete, so the popup shows the 28 that contain "player",
+  with `–/28` in the corner and `contains "player"` at the bottom. None of them is chosen:
+  `⏎` runs the line exactly as typed and `⇥` goes to the shell, because a typing mistake must
+  not install a stranger. `↓` enters the list; `⇥` and `⏎` then take the current name. As
+  soon as one name starts with the word, only those are listed: `google-chrome` does not show
+  up for `chrome`, which six Homebrew names start with. `^R` finds it.
 - **Pasting is not typing.** Pasted text doesn't open the popup, and `⏎` runs it exactly as
   pasted. The next key that changes the line brings the popup back, and so does `⇥`. Where
   the terminal doesn't mark pastes, and always under PowerShell, a paste is recognized by
@@ -327,6 +338,10 @@ Four things worth knowing, most of what makes this comfortable:
   an Arch repository and the AUR — otherwise `yay -S rustup` would stop and ask which
   one you meant, right in the middle of what jigger had just inserted — and quotes
   around a winget identifier that contains spaces.
+
+In each name, the part that answers what you typed stands out in bold and in teal: the
+beginning of the name most of the time, the part that was found for a `contains` list or a
+regex. In 16 colors and with `JIGGER_THEME=terminal`, bold does it alone.
 
 The badges in front of the names distinguish the two kinds of packages: ◆ for the
 ordinary case (formula, repository package under pacman and yay, catalog package on
@@ -353,7 +368,7 @@ Then `(bird|fly)` keeps four.
 Same demonstration, over a far larger catalogue: by prefix, `fire` keeps the names that
 begin with it; `^R`, and names carrying `fire` in the middle join them — the list gets
 wider first, exactly as on macOS. `(bird|fly)` then narrows it to `firebird*` and
-`firefly*`, repositories and AUR mixed in one list.
+`firefly*`, repositories and AUR in one list.
 
 **Windows — `winget install fire`, then `^R`**
 
@@ -416,6 +431,10 @@ And an upgrade, same gesture, different verb — scoop replacing 1.16.1 with 1.2
 
 ![jg upgrade hyperf, completed to hyperfine, then run](media/out/windows-06-upgrade.gif)
 
+Before you type a name, `upgrade ⇥` lists only what is outdated, as `old → new`; a typed
+name is searched among every installed package. When nothing is known to be pending, the
+frame says so.
+
 Both were recorded against real managers: they install and upgrade for real, and
 [the capture protocol](captures.md) says how the machine is put back afterwards.
 
@@ -427,7 +446,7 @@ packages:
 ```
 ❯ jg
 ╭──────────────────────────────────────────────────────────╮
-│❯ jigger                                     jigger 0.21.0│
+│❯ jigger                                     jigger 0.23.0│
 │  •  cleanup                                              │
 │  •  doctor                                               │
 │  •  info                                                 │
@@ -464,12 +483,13 @@ module's main job anyway. The reasoning is in
 
 `list`, `outdated`, `search` and `source` can return hundreds of rows. When the output
 is a terminal **and** the rows don't fit on screen, jigger shows them in a navigable
-view instead of scrolling past:
+view instead of scrolling past. It has the frame of the popup: the command on top, with the
+number of selected rows and your position (`4/250`), and the keys at the bottom.
 
 | Key | Effect |
 |---|---|
 | type | filters as you go |
-| `^R` | switches between plain-text and regex matching — the current mode is always shown |
+| `^R` | switches between plain-text and regex matching — `[regex]` is shown next to the filter while it is on |
 | `⇥` | selects the row (`Space` can't: the filter field has the keyboard) |
 | `^A` | selects **everything the filter leaves** — or clears it, if all of it is already selected |
 | `↵` | confirms — prints the selected rows, or the current one if none are selected |
@@ -524,7 +544,9 @@ assimp                    6.0.5
 ```
 
 `jg outdated` adds an `AVAILABLE` column, the version waiting for you — and answers
-"nothing to report" once everything is up to date.
+"nothing to report" once everything is up to date. In a terminal, what changes from one
+version to the other is in green, and a total follows, with the command that upgrades
+everything when there is one. Redirected, it is the plain table: a script can read it.
 
 A `PM` column gets added when **several** managers have answered — no point showing
 it when it would read the same everywhere.

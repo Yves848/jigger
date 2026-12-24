@@ -31,6 +31,13 @@ type Frame struct {
 	FilterView string // ligne de filtre déjà rendue (mode pick) ; "" = pas de ligne
 	Empty      string // message affiché quand il n'y a aucun candidat
 	Keys       []Key  // rappels de touches du pied
+	// Contexte ouvre le pied, avant les touches : ce que la liste a de particulier.
+	Contexte string
+	// Trouve rend la partie d'un nom qui répond à ce qui est tapé, en octets : elle ressort.
+	// nil, ou une partie vide : rien ne ressort.
+	Trouve func(nom string) (debut, fin int)
+	// Description dit ce qu'est le candidat courant ; vide si on ne sait pas.
+	Description string
 	// Focused dit si le popup a le clavier — c'est-à-dire si les flèches lui reviennent
 	// plutôt qu'à l'historique du shell. Sans focus, la ligne courante reste marquée (⇥
 	// l'insère toujours) mais d'une teinte au repos : c'est le seul indice qui dit à
@@ -128,7 +135,11 @@ func (f Frame) Render() string {
 	offset := min(max(f.Offset, 0), len(f.Items)-1)
 	end := min(offset+f.rows(), len(f.Items))
 	for i := offset; i < end; i++ {
-		lignes = append(lignes, clip(f.renderRow(f.Items[i], i == f.Sel, avecPM), w))
+		description := ""
+		if i == f.Sel {
+			description = f.Description
+		}
+		lignes = append(lignes, clip(f.renderRow(f.Items[i], i == f.Sel, avecPM, description), w))
 	}
 	return f.encadrer(lignes, f.compteur(), f.footer(w-5))
 }
@@ -189,11 +200,15 @@ func (f Frame) bordure(coinG, coinD, gauche, droite string) string {
 // compteur dit où l'on est et combien il y en a : « 3/18 ». C'est la seule trace des
 // candidats que la fenêtre ne montre pas — 271 paquets installés, 8 lignes visibles.
 func (f Frame) compteur() string {
-	total := estompe(hintStyle).Render("/" + strconv.Itoa(len(f.Items)))
-	if f.Sel < 0 || f.Sel >= len(f.Items) {
-		return estompe(hintStyle).Render(strconv.Itoa(len(f.Items)))
+	return compteur(f.Sel, len(f.Items))
+}
+
+func compteur(sel, n int) string {
+	total := estompe(hintStyle).Render("/" + strconv.Itoa(n))
+	if sel < 0 || sel >= n { // des candidats, dont aucun n'est choisi
+		return estompe(hintStyle).Render("–") + total
 	}
-	return nameStyle.Render(strconv.Itoa(f.Sel+1)) + total
+	return nameStyle.Render(strconv.Itoa(sel+1)) + total
 }
 
 // estompe rend un style secondaire. En 24 bits et en 256 couleurs, la teinte muted y
@@ -235,7 +250,7 @@ func pad(n int) string {
 	return base.Render(strings.Repeat(" ", n))
 }
 
-func (f Frame) renderRow(it complete.Item, selected bool, avecPM bool) string {
+func (f Frame) renderRow(it complete.Item, selected, avecPM bool, description string) string {
 	glyph := glyphe(it.Badge)
 
 	// Partie droite (alignée au bord) : version installée, point « installé », puis PM
@@ -249,12 +264,15 @@ func (f Frame) renderRow(it complete.Item, selected bool, avecPM bool) string {
 	// qu'une aide à choisir. La moitié de la ligne lui suffit, et `tronquer` ne touche
 	// rien qui tienne déjà.
 	version := tronquer(it.Version, f.rowWidth()/2)
-
-	rightPlain := ""
-	if version != "" {
-		rightPlain = version
+	nouvelle := ""
+	if it.Nouvelle != "" {
+		version, nouvelle = f.versions(it, avecPM)
 	}
-	if it.Installed {
+	// Une mise à jour en attente dit déjà que le paquet est installé : pas de point.
+	point := it.Installed && nouvelle == ""
+
+	rightPlain := version + nouvelle
+	if point {
 		if rightPlain != "" {
 			rightPlain += "  "
 		}
@@ -312,12 +330,16 @@ func (f Frame) renderRow(it complete.Item, selected bool, avecPM bool) string {
 	sur := func(s lipgloss.Style) lipgloss.Style { return s.Background(fond.GetBackground()) }
 	esp := func(n int) string { return fond.Render(strings.Repeat(" ", max(n, 0))) }
 
-	left := marque + esp(1) + sur(couleur(it.Badge)).Render(glyph) + esp(2) + nom.Render(name)
+	left := marque + esp(1) + sur(couleur(it.Badge)).Render(glyph) + esp(2) + f.nom(it.Name, name, nom)
 	right := ""
 	if version != "" {
 		right = ver.Render(version)
 	}
-	if it.Installed {
+	if nouvelle != "" {
+		fleche, reste, _ := strings.Cut(nouvelle, "→ ")
+		right += sur(estompe(verStylePkg)).Render(fleche+"→ ") + sur(dotStyle).Bold(true).Render(reste)
+	}
+	if point {
 		if version != "" {
 			right += esp(2)
 		}
@@ -332,7 +354,85 @@ func (f Frame) renderRow(it complete.Item, selected bool, avecPM bool) string {
 		// (spec §5).
 		right += sur(couleur(it.Badge)).Render(it.PM)
 	}
-	return left + esp(gap) + right + esp(2)
+	// La description prend ce qui reste, et rien d'autre : elle est coupée la première, et
+	// disparaît plutôt que de se réduire à une bribe.
+	texte := ""
+	if description != "" {
+		place, ecart := gap-2, 0
+		if right != "" {
+			ecart = 2
+		}
+		if place -= ecart; place >= descriptionMin {
+			texte = tronquer(description, place)
+			gap -= lipgloss.Width(texte) + ecart
+			texte = ver.Render(texte) + esp(ecart)
+		}
+	}
+	return left + esp(gap) + texte + right + esp(2)
+}
+
+// nom rend un nom — `affiche`, qui peut être coupé — en faisant ressortir la partie trouvée :
+// en gras, et à la couleur d'accent. Le reste du nom n'est alors jamais en gras, y compris sur
+// la ligne courante au focus : le gras doit y suffire, là où la couleur manque.
+func (f Frame) nom(entier, affiche string, style lipgloss.Style) string {
+	debut, fin := 0, 0
+	if f.Trouve != nil {
+		debut, fin = f.Trouve(entier)
+	}
+	garde := len(affiche)
+	if affiche != entier {
+		garde = len(strings.TrimSuffix(affiche, "…"))
+	}
+	if fin = min(fin, garde); debut >= fin {
+		return style.Render(affiche)
+	}
+	reste := style.Bold(false)
+	out := ""
+	if debut > 0 {
+		out = reste.Render(affiche[:debut])
+	}
+	out += style.Bold(true).Foreground(accentLettres).Render(affiche[debut:fin])
+	if fin < len(affiche) {
+		out += reste.Render(affiche[fin:])
+	}
+	return out
+}
+
+// descriptionMin est la place, en colonnes, en dessous de laquelle une description ne dirait
+// plus rien.
+const descriptionMin = 12
+
+// versions rend les deux moitiés de « ancienne → nouvelle » d'une mise à jour en attente. La
+// nouvelle est calée à gauche dans une colonne commune à toute la liste : les flèches tombent
+// ainsi l'une sous l'autre, et ne bougent pas quand la liste défile.
+//
+// Comme la version seule, l'ensemble cède avant le nom. Quand la place manque, c'est
+// l'ancienne qui part : la nouvelle est celle qu'on va installer.
+func (f Frame) versions(it complete.Item, avecPM bool) (ancienne, nouvelle string) {
+	const fleche = " → "
+	place, colonne := f.rowWidth(), 0
+	for _, autre := range f.Items {
+		colonne = max(colonne, lipgloss.Width(autre.Nouvelle))
+		if avecPM {
+			place = min(place, f.rowWidth()-lipgloss.Width(autre.PM)-2)
+		}
+	}
+	place /= 2
+	colonne = min(colonne, place-lipgloss.Width(fleche)+1)
+
+	nouvelle = tronquer(it.Nouvelle, colonne)
+	nouvelle += strings.Repeat(" ", max(colonne-lipgloss.Width(nouvelle), 0))
+	ancienne = it.Version
+	if reste := place - lipgloss.Width(fleche) - colonne; lipgloss.Width(ancienne) > reste {
+		ancienne = ""
+		if reste >= 4 { // de quoi lire un bout de version, ellipse comprise
+			ancienne = tronquer(it.Version, reste)
+		}
+	}
+	if ancienne == "" {
+		return "", "→ " + nouvelle
+	}
+	return ancienne, fleche + nouvelle
 }
 
 // Chaque gestionnaire range ses paquets en deux classes (cf. pm) : la classe ordinaire
@@ -366,6 +466,9 @@ func couleur(badge string) lipgloss.Style {
 // touche — la sortie — qui partait la première. Trois tenues, de la plus bavarde à la plus
 // sèche ; la première qui tient gagne. La dernière touche garde son libellé le plus
 // longtemps : savoir fermer est ce qu'on doit pouvoir lire en dernier.
+//
+// Le contexte, quand il y en a un, ouvre le pied et compte dans la place prise. Il n'est
+// coupé qu'une fois tous les libellés partis.
 func (f Frame) footer(largeur int) string {
 	tenues := []func(i int) bool{
 		func(int) bool { return true },
@@ -382,9 +485,18 @@ func (f Frame) footer(largeur int) string {
 			}
 			parts = append(parts, p)
 		}
-		if pied = strings.Join(parts, pad(2)); lipgloss.Width(pied) <= largeur {
+		touches := strings.Join(parts, pad(2))
+		if pied = f.avecContexte(f.Contexte, touches); lipgloss.Width(pied) <= largeur {
 			break
 		}
+		pied = f.avecContexte(tronquer(f.Contexte, largeur-lipgloss.Width(touches)-2), touches)
 	}
 	return clip(pied, max(largeur, 0))
+}
+
+func (f Frame) avecContexte(contexte, touches string) string {
+	if contexte == "" {
+		return touches
+	}
+	return estompe(hintStyle).Render(contexte) + pad(2) + touches
 }

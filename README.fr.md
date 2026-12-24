@@ -44,7 +44,10 @@ il ne requiert que le gestionnaire lui-même.
 - **Complétion contextuelle**
   - premier mot → sous-commandes (`install`, `uninstall`, `search`…) ;
   - après `install`, `show`, `info`… → **tous** les paquets connus ;
-  - après `uninstall`, `upgrade`, `pin`… → seulement les paquets **installés** ;
+  - après `uninstall`, `pin`, `list`… → seulement les paquets **installés** ;
+  - après `upgrade` → seulement ceux **en retard**, sous la forme `ancienne → nouvelle`.
+    Tape un nom, et la recherche porte sur tous les installés : la liste vient de la
+    dernière vérification, et un paquet qu'elle ne connaît pas encore doit rester à portée ;
   - après `-` → les **options** de la sous-commande (`winget install --exact`,
     `brew list --versions`…).
 - **Un sélecteur de serveurs SSH** : tape `ssh `, `scp ` ou `sftp ` et le popup propose
@@ -58,6 +61,9 @@ il ne requiert que le gestionnaire lui-même.
 - **Badges** et **indicateur « installé »** dans le sélecteur : ◆ pour le cas ordinaire
   (formula, paquet du catalogue winget, bucket `main`), ▣ pour l'autre (cask, application
   détectée hors catalogue, bucket tiers).
+- **Ce qu'est le candidat courant** : sa ligne montre la description du paquet, pour
+  Homebrew, les dépôts Arch et scoop. Les listes de l'AUR et de winget ne donnent que des
+  noms.
 - **Corrections automatiques** — celles qui évitent une commande fautive :
   - brew : choisir un cask « pur » derrière `install`/`reinstall` insère `--cask <nom>` ;
   - scoop : un nom présent dans plusieurs buckets s'insère qualifié, `main/flux` ;
@@ -167,6 +173,11 @@ tu as tapé. Une exception : au mot vide, tant que le popup n'a pas le clavier, 
 encore été choisi, et la ligne part telle quelle. `brew uninstall ␣⏎` (␣ : l'espace)
 désinstallait le premier paquet installé par ordre alphabétique ; `brew upgrade ␣⏎` ne
 mettait plus à jour que celui-là. `↓` puis `⏎`, ou `⇥`, prennent toujours le candidat courant.
+
+**Quand aucun nom de paquet ne commence par le mot, le popup montre ceux qui le
+contiennent** : `brew install player` affiche 28 noms au lieu d'aucun. Rien n'est choisi tant
+que `↓` n'est pas entrée dans la liste, donc `⏎` exécute la ligne exactement telle que
+tapée : une faute de frappe n'installe jamais un inconnu.
 
 **Coller n'est pas taper** : un texte collé n'ouvre pas le popup, ni pendant qu'il arrive ni
 une fois posé, et `⏎` l'exécute exactement tel que collé. La première touche qui modifie la
@@ -376,6 +387,10 @@ $ jg outdated --json
 ]
 ```
 
+Dans un terminal, `jg outdated` montre aussi ce qui change : la version installée
+s'estompe, la nouvelle est en vert à partir du premier segment qui diffère, et un total
+suit. Un tube, un fichier et `NO_COLOR` reçoivent le tableau nu ci-dessus.
+
 Et un exemple de relais brut, sur `info` (jamais normalisé) — tronqué ici, mais chaque
 ligne ci-dessous est celle qu'imprime réellement `brew info fd` :
 
@@ -407,7 +422,7 @@ explicite (la ligne ouverte par défaut est *annuler*).
 $ jg install Quelque.Chose
 jigger (winget) : cette commande demande les privilèges d'administrateur.
 ╭──────────────────────────────────────────────────────────╮
-│❯ Relancer en administrateur ?               jigger 0.21.0│
+│❯ Relancer en administrateur ?               jigger 0.23.0│
 │  •  annuler                                              │
 │  •  relancer dans une fenêtre élevée                     │
 │                                                          │
@@ -694,6 +709,13 @@ cache et reconstituées par `jigger warm`, que `render` lance détaché dès qu'
 périmées. Le catalogue s'obtient en cherchant `.` : le point qui sépare l'éditeur du
 paquet dans tous les identifiants de la source officielle (`Git.Git`,
 `Microsoft.PowerShell`) — soit, ici, 14 401 noms.
+
+La liste des paquets en retard est elle aussi un cache, partout sauf chez scoop. `jigger
+warm` et le bloc de prompt l'écrivent ; `upgrade ⇥` la lit, vérifie chaque entrée contre ce
+qui est installé maintenant, et en demande une neuve au bout d'une heure. Après un jour sans
+rafraîchissement, elle est ignorée, et `upgrade ⇥` propose tous les installés. Sous Arch, il
+faut `checkupdates` (`pacman-contrib`) pour affirmer que rien n'attend : `pacman -Qu` ne
+connaît que le dernier `-Sy`.
 
 ## Tests
 

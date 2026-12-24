@@ -2,7 +2,6 @@ package facade
 
 import (
 	"encoding/json"
-	"fmt"
 	"strings"
 
 	"gitlab.yg-devworks.com/yves/jigger/internal/i18n"
@@ -104,6 +103,12 @@ func plusieursPM(rows []pm.Package) bool {
 // aligner pose les colonnes à largeur fixe, deux espaces de gouttière. Le même principe
 // que les tableaux de winget — à ceci près qu'ici, c'est nous qui les écrivons.
 func aligner(table [][]string) string {
+	return alignerAvec(table, func(_, _ int, cell string) string { return cell })
+}
+
+// alignerAvec aligne de même, en laissant `habiller` colorer chaque cellule : la largeur se
+// compte sur le texte nu, et le remplissage reste hors des couleurs.
+func alignerAvec(table [][]string, habiller func(ligne, col int, cell string) string) string {
 	if len(table) == 0 {
 		return ""
 	}
@@ -117,12 +122,11 @@ func aligner(table [][]string) string {
 	}
 
 	var b strings.Builder
-	for _, ligne := range table {
+	for n, ligne := range table {
 		for i, cell := range ligne {
-			if i == len(ligne)-1 {
-				b.WriteString(cell)
-			} else {
-				fmt.Fprintf(&b, "%-*s  ", largeurs[i], cell)
+			b.WriteString(habiller(n, i, cell))
+			if i < len(ligne)-1 {
+				b.WriteString(strings.Repeat(" ", largeurs[i]-len([]rune(cell))+2))
 			}
 		}
 		b.WriteByte('\n')

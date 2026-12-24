@@ -1,8 +1,12 @@
 package ui
 
 import (
+	"cmp"
 	"regexp"
+	"slices"
 	"strings"
+
+	"gitlab.yg-devworks.com/yves/jigger/internal/complete"
 )
 
 // Ligne est ce que la liste sait manipuler : une clé sur laquelle filtrer, et des
@@ -37,6 +41,10 @@ type Liste struct {
 	mode   ModeFiltre
 	regex  *regexp.Regexp // nil si le motif ne compile pas, ou en mode sous-chaîne
 	valide bool           // le motif courant compile-t-il ? (toujours vrai hors regex)
+
+	// exactPremier met en tête la ligne dont la clé est exactement la saisie. Le sélecteur le
+	// demande, parce que le popup le fait ; un tableau garde l'ordre de ses colonnes.
+	exactPremier bool
 
 	curseur int
 	offset  int
@@ -108,12 +116,24 @@ func (l *Liste) appliquer() {
 			}
 		}
 	}
+	if l.exactPremier && q != "" {
+		slices.SortStableFunc(filtrees, func(a, b Ligne) int {
+			return cmp.Compare(b2i(!strings.EqualFold(a.Cle(), q)), b2i(!strings.EqualFold(b.Cle(), q)))
+		})
+	}
 	l.filtrees = filtrees
 
 	if l.curseur >= len(l.filtrees) {
 		l.curseur = max(0, len(l.filtrees)-1)
 	}
 	l.borner()
+}
+
+func b2i(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 func (l *Liste) borner() {
@@ -123,7 +143,26 @@ func (l *Liste) borner() {
 	if l.curseur >= l.offset+l.hauteur {
 		l.offset = l.curseur - l.hauteur + 1
 	}
-	l.offset = max(l.offset, 0)
+	// Jamais de vide sous la dernière ligne tant qu'il en reste au-dessus : filtrer depuis
+	// le bas d'une longue liste ne montrait qu'une ligne des résultats.
+	l.offset = max(min(l.offset, len(l.filtrees)-l.hauteur), 0)
+}
+
+// Ascenseur rend la place de la fenêtre dans la liste, en lignes de fenêtre : où commence la
+// marque, et sa taille (0 si tout est visible). Elle ne touche le haut et le bas que lorsque
+// la fenêtre y est vraiment.
+func (l *Liste) Ascenseur() (debut, taille int) {
+	n, h := len(l.filtrees), l.hauteur
+	if n <= h {
+		return 0, 0
+	}
+	taille = (h*h + n - 1) / n
+	course, reste := h-taille, n-h
+	debut = l.offset * course / reste
+	if debut == 0 && l.offset > 0 && course > 1 {
+		debut = 1
+	}
+	return debut, taille
 }
 
 // Haut et Bas déplacent d'une ligne, sans jamais sortir de la liste filtrée.
@@ -242,6 +281,14 @@ func (l *Liste) Visibles() ([]Ligne, int) {
 	debut := min(max(l.offset, 0), len(l.filtrees)-1)
 	fin := min(debut+l.hauteur, len(l.filtrees))
 	return l.filtrees[debut:fin], l.curseur - debut
+}
+
+// Trouve rend la partie d'une clé que la saisie a trouvée, en octets ; vide sans saisie, ou
+// quand le motif ne compile pas.
+func (l *Liste) Trouve(cle string) (debut, fin int) {
+	f := complete.NouveauFiltre(strings.TrimSpace(l.motif), l.mode == FiltreRegex)
+	f.Partout = l.mode == FiltreSousChaine
+	return f.Trouve(cle)
 }
 
 // Accesseurs de lecture, pour les rendus et les tests.

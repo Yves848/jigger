@@ -12,7 +12,7 @@ gestionnaire de paquets, un cadre s'affiche sous le prompt et suit ta frappe.
 ```
 ❯ brew install fire
 ╭──────────────────────────────────────────────────────────╮
-│❯ brew install                               jigger 0.21.0│
+│❯ brew install                               jigger 0.23.0│
 │  ▣  firealpaca                                           │
 │  ▣  firebase-admin                                       │
 │  ◆  firebase-cli                                         │
@@ -234,7 +234,7 @@ avant cet appel : sinon la sortie de la commande coupe le cadre en deux.
 ## 4. Vérifier que ça marche
 
 ```sh
-jigger --version        # → jigger 0.21.0, ou plus récent
+jigger --version        # → jigger 0.23.0, ou plus récent
 ```
 
 Ouvre un shell neuf et tape `brew ins` (`pacman ins` sous Arch, `winget ins` sous Windows)
@@ -262,7 +262,7 @@ brew list --              les options de list
 pacman -S ripg            idem sous Arch : c'est le drapeau qui fait office de verbe
 pacman -R rip             -R, -Rns… → seulement les paquets installés
 pacman -Q --              les options de -Q
-yay -S visual             les dépôts *et* l'AUR, dans une seule liste
+yay -S visual             les dépôts, puis l'AUR, dans une seule liste
 winget install Git.       idem, côté Windows
 scoop uninstall 7z
 ```
@@ -296,6 +296,10 @@ distingue. ◆ est un paquet de dépôt — avec sa version, et le ● qui dit q
 `yay -S omarchy/visual-studio-code-bin`, **qualifié** : ce nom est porté par un dépôt
 *et* par l'AUR, et un `yay -S` non qualifié s'arrêterait pour demander lequel.
 
+Les paquets des dépôts viennent d'abord, puis l'AUR, chacun par ordre alphabétique :
+`yay -S fire` commence par `firecracker` et `firefox`, pas par les quarante variantes de
+l'AUR. Un nom tapé en entier passe toujours premier, d'où qu'il vienne.
+
 | Touche | Effet |
 |---|---|
 | `⇥` | insère le candidat courant |
@@ -306,13 +310,21 @@ distingue. ◆ est un paquet de dépôt — avec sa version, et le ● qui dit q
 | `^G` | ferme le popup pour la ligne en cours (`⇥` le rouvre) |
 | `^R` | bascule le filtre entre texte brut et expression rationnelle. Le titre du cadre affiche `[regex]` tant que c'est actif, et la touche retourne à la recherche inverse du shell dès que le popup n'est pas là. Sous PowerShell, un profil qui lie `^R` après l'import la reprend — cf. § 3 |
 
-Quatre choses à savoir, qui font l'essentiel du confort :
+Cinq choses à savoir, qui font l'essentiel du confort :
 
 - **`⏎` complète, puis exécute — dans la même frappe.** `winget li ⏎` lance
   `winget list` : c'est `⇥` qu'on n'a plus à taper, et cela vaut à tous les niveaux —
   verbe, sous-verbe, option, nom de paquet. Presser `⏎`, c'est dire « pars » : la ligne
   part, complétée si un candidat était désigné, telle quelle sinon. `^G` ferme le popup
   pour la ligne en cours si tu veux exécuter exactement ce que tu as tapé.
+- **Quand rien ne commence par ton mot, les noms qui le contiennent s'affichent.** `brew
+  install player` n'a aucun nom à compléter : le popup montre les 28 qui contiennent
+  « player », avec `–/28` dans le coin et `contient « player »` en bas. Aucun n'est choisi :
+  `⏎` exécute la ligne exactement telle que tapée et `⇥` revient au shell, parce qu'une faute
+  de frappe ne doit pas installer un inconnu. `↓` entre dans la liste ; `⇥` et `⏎` prennent
+  alors le nom courant. Dès qu'un nom commence par le mot, seuls ceux-là s'affichent :
+  `google-chrome` n'apparaît pas pour `chrome`, par lequel six noms de Homebrew commencent.
+  `^R` le trouve.
 - **Coller n'est pas taper.** Un texte collé n'ouvre pas le popup, et `⏎` l'exécute
   exactement tel que collé. La première touche qui modifie la ligne rend le popup, et `⇥`
   aussi. Là où le terminal ne balise pas les collages, et toujours sous PowerShell, un
@@ -326,6 +338,10 @@ Quatre choses à savoir, qui font l'essentiel du confort :
   dans plusieurs buckets, `extra/rustup` pour un nom que portent à la fois un dépôt Arch et
   l'AUR — sans quoi `yay -S rustup` s'arrêterait pour demander lequel, au milieu de ce que
   jigger vient d'insérer —, guillemets autour d'un identifiant winget à espaces.
+
+Dans chaque nom, la partie qui répond à ce que tu as tapé ressort en gras et en teal : le
+plus souvent le début du nom, la partie trouvée dans une liste `contient` ou en regex. En 16
+couleurs et avec `JIGGER_THEME=terminal`, le gras le dit seul.
 
 Les badges devant les noms distinguent les deux natures de paquets : ◆ pour le cas
 ordinaire (formula, paquet de dépôt sous pacman et yay, catalogue winget, bucket `main`),
@@ -351,7 +367,7 @@ Puis `(bird|fly)` n'en garde que quatre.
 La même démonstration, sur un catalogue bien plus vaste : par préfixe, `fire` retient les
 noms qui commencent par lui ; `^R`, et les noms qui portent `fire` au milieu les
 rejoignent — la liste s'élargit d'abord, exactement comme sur macOS. Puis `(bird|fly)` la
-resserre sur les `firebird*` et les `firefly*`, dépôts et AUR mêlés dans une seule liste.
+resserre sur les `firebird*` et les `firefly*`, dépôts et AUR dans une seule liste.
 
 **Windows — `winget install fire`, puis `^R`**
 
@@ -414,6 +430,10 @@ Et une mise à jour, même geste, autre verbe — scoop remplaçant 1.16.1 par 1
 
 ![jg upgrade hyperf, complété en hyperfine, puis exécuté](../media/out/windows-06-upgrade.gif)
 
+Tant que tu n'as pas tapé de nom, `upgrade ⇥` ne montre que ce qui est en retard, sous la
+forme `ancienne → nouvelle` ; un nom tapé se cherche parmi tous les installés. Quand
+aucune mise à jour n'est connue, le cadre le dit.
+
 Les deux ont été enregistrées contre de vrais gestionnaires : elles installent et
 mettent à jour pour de bon, et [le protocole de capture](../captures.md) dit comment la
 machine est rendue ensuite.
@@ -425,7 +445,7 @@ machine est rendue ensuite.
 ```
 ❯ jg
 ╭──────────────────────────────────────────────────────────╮
-│❯ jigger                                     jigger 0.21.0│
+│❯ jigger                                     jigger 0.23.0│
 │  •  cleanup                                              │
 │  •  doctor                                               │
 │  •  info                                                 │
@@ -462,12 +482,14 @@ principal du module. Le raisonnement est dans
 
 `list`, `outdated`, `search` et `source` peuvent rendre des centaines de lignes. Quand la
 sortie est un terminal **et** que les lignes ne tiennent pas à l'écran, jigger les
-présente dans une vue navigable plutôt que de les faire défiler :
+présente dans une vue navigable plutôt que de les faire défiler. Elle a le cadre du
+popup : la commande en haut, avec le nombre de lignes cochées et ta position (`4/250`), et
+les touches en bas.
 
 | Touche | Effet |
 |---|---|
 | taper | filtre au fil de la frappe |
-| `^R` | bascule entre texte brut et expression rationnelle — le mode courant est toujours affiché |
+| `^R` | bascule entre texte brut et expression rationnelle — `[regex]` s'affiche à côté du filtre tant qu'il est actif |
 | `⇥` | coche la ligne (`Espace` ne peut pas : le champ de filtre a le clavier) |
 | `^A` | coche **tout ce que le filtre laisse** — ou décoche, si tout l'est déjà |
 | `↵` | valide — imprime les lignes cochées, ou la ligne courante si aucune ne l'est |
@@ -520,7 +542,9 @@ assimp                    6.0.5
 ```
 
 `jg outdated` y ajoute une colonne `DISPO`, la version qui t'attend — et répond
-« rien à signaler » quand tout est à jour.
+« rien à signaler » quand tout est à jour. Dans un terminal, ce qui change d'une version à
+l'autre est en vert, et un total suit, avec la commande qui met tout à jour quand il y en a
+une. Redirigé, c'est le tableau nu : un script peut le lire.
 
 Une colonne `PM` s'ajoute quand **plusieurs** gestionnaires ont répondu — inutile de la
 montrer quand elle serait partout la même.

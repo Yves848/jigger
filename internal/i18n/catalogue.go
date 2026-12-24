@@ -19,8 +19,13 @@ var catalogue = map[string][nbLangues]string{
 	"popup.filter":   {"filter…", "filtrer…"},
 	// États vides du cadre. Chacun dit ce qui a été cherché : « aucun candidat » ne disait
 	// ni le mot, ni la façon de chercher, ni l'issue. %s est le mot tapé.
-	"popup.empty":      {"nothing to suggest", "rien à proposer"},
+	"popup.empty": {"nothing to suggest", "rien à proposer"},
+	// Aucun paquet en retard : « connue », parce que la liste date de la dernière vérification,
+	// et l'issue, parce que les autres installés restent proposés à qui tape leur nom.
+	"popup.no_update":  {"no known update — type a name", "aucune mise à jour connue — tape un nom"},
 	"popup.nostart":    {"nothing starts with \"%s\"", "rien ne commence par « %s »"},
+	"popup.nowhere":    {"no name contains \"%s\"", "aucun nom ne contient « %s »"},
+	"popup.contains":   {"contains \"%s\"", "contient « %s »"},
 	"popup.nomatch":    {"nothing matches \"%s\"", "rien ne correspond à « %s »"},
 	"popup.badpattern": {"invalid pattern: \"%s\"", "motif invalide : « %s »"},
 	// Ce que ^R fera, dans la bordure basse d'un cadre vide : l'issue, pas le mécanisme.
@@ -124,6 +129,9 @@ var catalogue = map[string][nbLangues]string{
 
 	// ── En-têtes de tableaux ──────────────────────────────────────────────────────────
 	// Traduits sans risque : --json sert ceux qui analysent.
+	"outdated.total":     {"%d packages to upgrade", "%d paquets à mettre à jour"},
+	"outdated.total_one": {"1 package to upgrade", "1 paquet à mettre à jour"},
+
 	"table.package":   {"PACKAGE", "PAQUET"},
 	"table.current":   {"CURRENT", "ACTUEL"},
 	"table.available": {"AVAILABLE", "DISPO"},
@@ -138,14 +146,12 @@ var catalogue = map[string][nbLangues]string{
 	// la touche est à côté de son libellé.
 	"table.toggleall": {"all", "tout"},
 	"table.confirm":   {"confirm", "valider"},
-	"table.page":      {"page", "page"},
 	"table.regex":     {"regex", "regex"},
-	// Le mode courant, affiché en permanence : « texte » est le mode par défaut, celui
-	// que le sélecteur a toujours eu.
-	"table.modetexte": {"text", "texte"},
+	// Affiché quand on y est : sans lui, la saisie se cherche telle quelle.
 	"table.moderegex": {"regex", "regex"},
 	// %d est le nombre de lignes cochées.
-	"table.selected": {"%d selected", "%d cochées"},
+	"table.selected":     {"%d selected", "%d cochées"},
+	"table.selected_one": {"%d selected", "%d cochée"},
 	// Un motif qui ne compile pas laisse la liste entière plutôt que de la vider : sans
 	// ce message, on croirait qu'aucun paquet ne correspond.
 	"table.badregex": {"invalid pattern", "motif invalide"},

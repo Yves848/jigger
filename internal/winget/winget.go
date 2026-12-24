@@ -28,8 +28,12 @@ const (
 	// une commande winget mutante.
 	ttlInstalles = 10 * time.Minute
 
-	ficCatalogue = "winget-catalog"
+	ficCatalogue = "winget-index" // trié, prêt à être cherché (ADR-0013)
 	ficInstalles = "winget-installed"
+
+	// ficAncien est la liste non triée des versions 0.22 et antérieures. Elle sert tant que
+	// le catalogue trié n'a pas été écrit : refaire celui-ci demande trois secondes à winget.
+	ficAncien = "winget-catalog"
 )
 
 // Manager implémente pm.Manager pour winget.
@@ -146,37 +150,54 @@ func (Manager) Options(sub string) []string {
 
 func (Manager) InstalledOnly(sub string) bool { return installedOnly[normalise(sub)] }
 
-// Load construit le catalogue à partir des deux fichiers de cache — et rien d'autre :
-// aucun appel à winget, qui coûterait des secondes à chaque frappe. Un cache périmé est
-// utilisé tel quel, et déclenche un réchauffement pour la frappe suivante.
-func (Manager) Load() *pm.Catalog {
-	cat := pm.NewCatalog()
+// Veiller : cf. pm.Veilleur.
+func (Manager) Veiller() {
+	if !catalogueFrais() || !pm.Frais(ficInstalles, ttlInstalles) {
+		pm.TriggerWarm()
+	}
+}
 
-	noms, catalogueFrais := pm.Cached(ficCatalogue, ttlCatalogue())
-	for _, n := range noms {
-		cat.Add(n, pm.BadgeWinget)
+// catalogueFrais dit si le catalogue trié est lisible et assez jeune.
+func catalogueFrais() bool {
+	return pm.IndexAJour(ficCatalogue) && pm.Frais(ficCatalogue, ttlCatalogue())
+}
+
+// Load rend le catalogue entier.
+func (m Manager) Load() *pm.Catalog { return m.Chercher(pm.Recherche{}) }
+
+// Chercher rend la partie du catalogue que demande une frappe, à partir des deux fichiers
+// de cache — et rien d'autre : aucun appel à winget, qui coûterait des secondes. Un cache
+// périmé est utilisé tel quel, et déclenche un réchauffement pour la frappe suivante.
+func (m Manager) Chercher(r pm.Recherche) *pm.Catalog {
+	m.Veiller()
+	index, ok := pm.LireIndex(ficCatalogue, r)
+	if !ok {
+		noms, _ := pm.Cached(ficAncien, ttlCatalogue())
+		index = pm.NouvelIndex(lignesCatalogue(noms))
 	}
 
-	installes, installesFrais := pm.Cached(ficInstalles, ttlInstalles)
-	for _, l := range installes {
+	lignes, _ := pm.Cached(ficInstalles, ttlInstalles)
+	installes := make([]pm.Installe, 0, len(lignes))
+	for _, l := range lignes {
 		nom, version, _ := strings.Cut(l, "\t")
 		// Un paquet installé qui n'est pas au catalogue vient d'ailleurs (installeur
 		// classique, appli du Store) : winget sait le désinstaller, pas le mettre à jour.
-		badge := pm.BadgeOther
-		if _, connu := cat.Badges[nom]; connu {
-			badge = pm.BadgeWinget
-		}
-		cat.MarkInstalled(nom, version, badge)
+		installes = append(installes, pm.Installe{Nom: nom, Version: version, Badge: pm.BadgeOther})
 	}
 
-	cat.Sort()
-	if !catalogueFrais || !installesFrais {
-		pm.TriggerWarm()
-	}
-	if len(noms) == 0 {
+	cat := index.Catalogue(r, installes)
+	if index.Vide() {
 		cat.Note = i18n.T("popup.catalog_winget")
 	}
 	return cat
+}
+
+func lignesCatalogue(noms []string) []string {
+	lignes := make([]string, len(noms))
+	for i, n := range noms {
+		lignes[i] = pm.LigneIndex(n, pm.BadgeWinget, "")
+	}
+	return lignes
 }
 
 // Insert rend le texte à insérer. winget résout un identifiant exact avant toute
@@ -195,7 +216,7 @@ func (Manager) Insert(_ *pm.Catalog, _, _, name string) string {
 func (Manager) Warm(scope pm.Scope) error {
 	var echecs []error
 
-	if _, frais := pm.Cached(ficCatalogue, ttlCatalogue()); scope == pm.ScopeAll || (scope == pm.ScopeStale && !frais) {
+	if scope == pm.ScopeAll || (scope == pm.ScopeStale && !catalogueFrais()) {
 		// winget refuse de tout lister ; on interroge donc le point commun à tous les
 		// identifiants de sa source officielle : le point qui sépare l'éditeur du
 		// paquet (« Git.Git », « Microsoft.PowerShell »).
@@ -204,7 +225,7 @@ func (Manager) Warm(scope pm.Scope) error {
 		if err != nil {
 			echecs = append(echecs, err)
 		} else if ids := CatalogIDs(out); len(ids) > 0 {
-			if err := pm.Store(ficCatalogue, ids); err != nil {
+			if err := pm.StoreTrie(ficCatalogue, lignesCatalogue(ids)); err != nil {
 				echecs = append(echecs, err)
 			}
 		}
@@ -218,6 +239,16 @@ func (Manager) Warm(scope pm.Scope) error {
 			if err := pm.Store(ficInstalles, lignes); err != nil {
 				echecs = append(echecs, err)
 			}
+		}
+	}
+
+	// Après une commande qui change les installés (ScopeInstalled), la liste des retards
+	// n'est pas redemandée : les installés, eux, viennent d'être relus et la corrigent.
+	if scope == pm.ScopeAll || (scope == pm.ScopeStale && !pm.RetardsFrais("winget")) {
+		if rows, err := Outdated(); err != nil {
+			echecs = append(echecs, err)
+		} else if err := pm.StoreRetards("winget", Obsoletes(rows)); err != nil {
+			echecs = append(echecs, err)
 		}
 	}
 
@@ -249,25 +280,19 @@ func InstalledLines(out []byte) []string {
 			continue
 		}
 		vus[id] = true
-		// « > 8.12.32.33 » : winget préfixe la version d'un paquet épinglé.
-		version = strings.TrimSpace(strings.TrimPrefix(version, ">"))
-		if tronque(version) {
-			version = ""
-		}
-		lignes = append(lignes, id+"\t"+version)
+		lignes = append(lignes, id+"\t"+versionNette(version))
 	}
 	return lignes
 }
 
-// CountOutdated compte les paquets d'une sortie de `winget list --upgrade-available`.
-func CountOutdated(out []byte) int {
-	n := 0
-	for _, r := range ParseTable(out) {
-		if r.Col(colID) != "" {
-			n++
-		}
+// versionNette débarrasse une version de ce que winget y ajoute : « > 8.12.32.33 » pour un
+// paquet épinglé. Une version amputée ne vaut rien.
+func versionNette(version string) string {
+	version = strings.TrimSpace(strings.TrimPrefix(version, ">"))
+	if tronque(version) {
+		return ""
 	}
-	return n
+	return version
 }
 
 // ParseVersion extrait « 1.29.280 » de la sortie de `winget --version` (« v1.29.280 »,
@@ -298,18 +323,64 @@ func Version() (string, error) {
 	return ParseVersion(string(out)), nil
 }
 
-// Outdated compte les paquets à mettre à niveau (~1 s : hors du chemin du prompt).
-func Outdated() (int, error) {
+// Outdated rend les paquets à mettre à niveau (~1 s : hors du chemin du prompt).
+func Outdated() ([]pm.Package, error) {
 	out, err := pm.Run(Path(), "list", "--upgrade-available", "--disable-interactivity",
 		"--accept-source-agreements")
-	if err != nil {
-		// « aucun paquet à mettre à niveau » n'est pas toujours un succès pour winget ;
-		// une sortie exploitable prime sur le code de retour.
-		if len(out) == 0 {
-			return 0, err
+	// « aucun paquet à mettre à niveau » n'est pas toujours un succès pour winget ; une
+	// sortie exploitable prime sur le code de retour.
+	if err != nil && len(out) == 0 {
+		return nil, err
+	}
+	rows, errLecture := parseOutdated(out)
+	if errLecture != nil {
+		return nil, errLecture
+	}
+	if err != nil && len(rows) == 0 {
+		return nil, nil // un échec sans tableau : rien en attente, ou une panne — on ne sait pas
+	}
+	return rows, nil
+}
+
+// Obsoletes met la réponse d'Outdated dans la forme que Retards recoupe : la version telle
+// que la liste des installés la porte, et aucun identifiant amputé.
+func Obsoletes(rows []pm.Package) []pm.Package {
+	if rows == nil {
+		return nil
+	}
+	out := make([]pm.Package, 0, len(rows))
+	for _, p := range rows {
+		if !tronque(p.Name) {
+			p.Version = versionNette(p.Version)
+			out = append(out, p)
 		}
 	}
-	return CountOutdated(out), nil
+	return out
+}
+
+// MetAJour : cf. pm.Retardataire.
+func (Manager) MetAJour(sub string) bool { return normalise(sub) == "upgrade" }
+
+// Retards relit la liste écrite par `warm`, recoupée avec les paquets installés. Ceux-ci
+// viennent aussi d'un cache : ils ne la démentent que s'ils ont été relus après elle.
+func (Manager) Retards() pm.Retards {
+	retards := pm.LireRetards("winget")
+	if retards == nil || !pm.PlusRecentQueLesRetards(ficInstalles, "winget") {
+		return retards
+	}
+	lignes, _ := pm.Cached(ficInstalles, ttlInstalles)
+	versions := make(map[string]string, len(lignes))
+	for _, l := range lignes {
+		nom, version, _ := strings.Cut(l, "\t")
+		versions[nom] = version
+	}
+	for nom, r := range retards {
+		version, installe := versions[nom]
+		if !installe || (version != "" && r.Ancienne != "" && version != r.Ancienne) {
+			delete(retards, nom)
+		}
+	}
+	return retards
 }
 
 // ttlCatalogue rend la durée de validité du catalogue, déclarée donc réglable (A-14).

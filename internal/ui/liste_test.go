@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"reflect"
 	"testing"
 )
@@ -218,6 +219,23 @@ func TestFiltrerRecaleLeCurseur(t *testing.T) {
 	}
 	if l.Courante().Cle() != "a" {
 		t.Fatalf("ligne courante = %q", l.Courante().Cle())
+	}
+}
+
+// Filtrer depuis le bas d'une longue liste montre une fenêtre pleine, pas la seule dernière
+// ligne des résultats.
+func TestFiltrerDepuisLeBasRemplitLaFenetre(t *testing.T) {
+	var lignes []Ligne
+	for i := 0; i < 100; i++ {
+		lignes = append(lignes, ligneTableau{[]string{fmt.Sprintf("p%03d", i)}})
+	}
+	l := NouvelleListe(lignes, 10)
+	for i := 0; i < 99; i++ {
+		l.Bas()
+	}
+	l.Filtrer("p01") // p010 à p019
+	if v, sel := l.Visibles(); len(v) != 10 || sel != 9 {
+		t.Errorf("%d lignes visibles, curseur en %d ; attendu 10 et 9", len(v), sel)
 	}
 }
 

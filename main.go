@@ -49,7 +49,7 @@ import (
 	"gitlab.yg-devworks.com/yves/jigger/internal/ui"
 )
 
-var version = "0.21.0"
+var version = "0.23.0"
 
 // build est vide dans une version publiée, et porte l'empreinte du commit dans un binaire
 // compilé par `make build`.
@@ -177,10 +177,7 @@ func runFacade(argv []string) int {
 		return 2
 	}
 
-	cats := map[string]*pm.Catalog{}
-	for _, m := range capables {
-		cats[m.Cmd()] = m.Load()
-	}
+	cats := facade.Catalogues(verbe, args, capables)
 
 	// resolu accumule les désambiguïsations obtenues au fil des noms : chaque nom ambigu
 	// tranché par l'utilisateur ne lie que lui, jamais les autres noms de la même ligne
@@ -211,8 +208,8 @@ func runFacade(argv []string) int {
 		return elever(res.Rejeu, res.Code)
 	}
 	if len(res.Rows) > 0 || facade.Normalise(verbe) {
-		if !afficherPagine(verbe, res.Rows, o) {
-			fmt.Print(facade.Formater(verbe, res.Rows, o.JSON))
+		if !afficherPagine(verbe, args, res.Rows, o) {
+			imprimerTableau(verbe, args, res.Rows, o)
 		}
 	}
 	return res.Code
@@ -299,6 +296,29 @@ func demanderElevation(r *facade.Rejeu) bool {
 	return m.Chosen != nil && m.Chosen.Name == oui
 }
 
+// imprimerTableau écrit le résultat d'un verbe de lecture sur la sortie standard.
+//
+// La couleur et le total d'`outdated` vont à qui regarde, jamais à qui lit : ils demandent un
+// terminal, et un terminal qui prend la couleur. Partout ailleurs — un tube, un fichier,
+// --json, NO_COLOR — la sortie est celle de toujours, octet pour octet. Des codes de couleur
+// dans un tube casseraient les scripts sans qu'aucune erreur ne le dise.
+func imprimerTableau(verbe pm.Verb, args []string, rows []pm.Package, o optsCLI) {
+	if verbe == "outdated" && !o.JSON && len(rows) > 0 && term.IsTerminal(os.Stdout.Fd()) {
+		sortie := termenv.NewOutput(os.Stdout)
+		profil := sortie.EnvColorProfile()
+		// Une console Windows n'interprète les couleurs que si on le lui demande ; sinon, elle
+		// en imprimerait les codes.
+		rendreConsole, err := termenv.EnableVirtualTerminalProcessing(sortie)
+		if err == nil && profil != termenv.Ascii {
+			defer rendreConsole()
+			appliquerProfil(profil)
+			fmt.Print(facade.FormaterObsoletes(rows, facade.CommandeDeMiseAJour(rows, args, o.PM)))
+			return
+		}
+	}
+	fmt.Print(facade.Formater(verbe, rows, o.JSON))
+}
+
 // afficherPagine ouvre la vue paginée si les conditions sont réunies, et dit si elle
 // s'en est chargée. Un « false » renvoie l'appelant à la table brute — le comportement
 // par défaut, celui dont dépendent les scripts.
@@ -306,7 +326,7 @@ func demanderElevation(r *facade.Rejeu) bool {
 // La vue se dessine sur le terminal (/dev/tty), jamais sur la sortie standard : c'est ce
 // qui rend `jg install $(jg search fd --select)` possible, la sélection partant seule
 // dans le tube.
-func afficherPagine(verbe pm.Verb, rows []pm.Package, o optsCLI) bool {
+func afficherPagine(verbe pm.Verb, args []string, rows []pm.Package, o optsCLI) bool {
 	ctx := ui.Contexte{
 		EstTTY:   sortieEstTerminal(),
 		Hauteur:  hauteurEcran(),
@@ -334,7 +354,8 @@ func afficherPagine(verbe pm.Verb, rows []pm.Package, o optsCLI) bool {
 	entete, cellules := facade.Colonnes(rows)
 	appliquerProfil(termenv.NewOutput(tty.Out).Profile)
 
-	modele := ui.NouveauTableau(string(verbe), entete, cellules)
+	titre := strings.Join(append([]string{"jg", string(verbe)}, args...), " ")
+	modele := ui.NouveauTableau(titre, entete, cellules)
 	prog := tea.NewProgram(modele,
 		tea.WithInput(tty.In), tea.WithOutput(tty.Out), tea.WithAltScreen())
 	final, err := prog.Run()
@@ -555,7 +576,18 @@ func runRender(args []string) int {
 
 	appliquerProfil(colorProfile(*color))
 
-	res := complete.CompleteAvec(*line, *regex)
+	// Quand rien ne commence par le mot, montrer ce qui le contient (#220). Aucun de ces noms
+	// n'est désigné, et le greffon doit le savoir : celui d'avant pose le candidat 0 sans
+	// qu'on l'ait choisi, et ⏎ lui ferait installer un inconnu. Il reste en mémoire dans un
+	// shell déjà ouvert quand le binaire est mis à jour. Le nouveau s'annonce donc par une
+	// variable — qu'un binaire plus ancien ignore, là où un drapeau inconnu ferait échouer
+	// l'appel et disparaître le popup.
+	var res complete.Result
+	if !*regex && os.Getenv("JIGGER_PARTOUT") == "1" {
+		res = complete.CompletePartout(*line)
+	} else {
+		res = complete.CompleteAvec(*line, *regex)
+	}
 
 	// Un fournisseur qui se tait ne fait dessiner aucun cadre : on n'émet que la ligne
 	// de métadonnées. C'est le protocole que les deux greffons connaissent déjà — une
@@ -588,6 +620,7 @@ func runRender(args []string) int {
 		Items:   res.Items,
 		Rows:    *rows,
 		Focused: *focus,
+		Trouve:  res.Trouve,
 		// Quatre pastilles, contre trois avant : ⏎ pose le candidat *et* exécute, ce que
 		// ⇥ ne fait pas — deux gestes distincts, donc deux libellés, et le même
 		// vocabulaire que le sélecteur plein écran. Les quatre tiennent dans la largeur
@@ -618,11 +651,23 @@ func runRender(args []string) int {
 		frame.Empty, frame.Keys = etatVide(res, *regex)
 	}
 
+	// Une liste ordinaire désigne toujours un candidat, le premier à défaut. Une liste de
+	// noms qui contiennent le mot n'en désigne un qu'une fois qu'on y est entré par ↓.
+	choisi := !res.Partout || (*focus && *sel >= 0)
+
 	left := *line
-	if len(frame.Items) > 0 {
+	if len(frame.Items) > 0 && !choisi {
+		frame.Sel, frame.Focused = -1, false
+		frame.Contexte = i18n.Tf("popup.contains", res.Word)
+		frame.Keys = []ui.Key{
+			{Key: "↓", Label: i18n.T("popup.browse")},
+			{Key: "^G", Label: i18n.T("popup.close")},
+		}
+	} else if len(frame.Items) > 0 {
 		frame.Sel = min(max(*sel, 0), len(frame.Items)-1)
 		frame.Offset = ui.ScrollOffset(frame.Sel, len(frame.Items), *rows)
 		left = res.Prefix + res.InsertItem(frame.Items[frame.Sel])
+		frame.Description = res.Description(frame.Items[frame.Sel])
 	} else {
 		frame.Sel = -1
 	}
@@ -634,7 +679,9 @@ func runRender(args []string) int {
 	// mettait plus à jour qu'un seul paquet, `brew⏎` lançait `brew install`. La ligne part
 	// donc telle quelle. ⇥ insère toujours (`left` ne change pas) : c'est un geste
 	// explicite, et il se défait ; ↓ puis ⏎ aussi, puisque le focus est un choix.
-	enter := *focus || res.Word != ""
+	//
+	// Et jamais quand rien n'est choisi dans une liste de noms qui contiennent le mot.
+	enter := (*focus || res.Word != "") && (choisi || len(frame.Items) == 0)
 
 	fmt.Printf("count=%d\tsel=%d\texec=%s\tenter=%s\tleft=%s\n",
 		len(frame.Items), frame.Sel, boolField(res.Executable), boolField(enter), left)
@@ -660,6 +707,9 @@ func etatVide(res complete.Result, regex bool) (string, []ui.Key) {
 		return i18n.T("popup.empty"), nil
 	case !res.Catalogue:
 		return i18n.Tf("popup.nostart", res.Word), nil
+	case res.Partout:
+		// Cherché partout, déjà : ^R chercherait au même endroit.
+		return i18n.Tf("popup.nowhere", res.Word), nil
 	case !regex:
 		return i18n.Tf("popup.nostart", res.Word),
 			[]ui.Key{{Key: "^R", Label: i18n.T("popup.search_anywhere")}}
@@ -739,6 +789,12 @@ func runPick(line string) int {
 	appliquerProfil(termenv.NewOutput(tty.Out).Profile)
 
 	model := ui.New(res.Title(), res)
+	if res.Restreint {
+		// Le résultat complet prend la suite : c'est son catalogue qui sait insérer un
+		// paquet que la première liste ne montrait pas.
+		res = complete.SansRestriction(line)
+		model = model.AvecTous(res.Items)
+	}
 	// Popup « classique » : rendu inline, SOUS la ligne de commande — qui reste
 	// visible. On descend d'une ligne (\r\n) pour que le cadre se dessine dessous (pas
 	// d'écran alterné). Bubble Tea gère ensuite son cadre en mouvements *relatifs*

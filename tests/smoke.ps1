@@ -356,14 +356,46 @@ $etat = & $jigger {
         Count  = $script:Count
         Sel    = $script:Sel
         Left   = $script:Left
-        Lignes = ($script:Frame -split "`n").Count
+        Lignes = @($script:Frame -split "`n")
     }
 }
 check 'le rendu réussit'           $etat.Ok $true
 check 'les candidats sont comptés' $etat.Count 2
 # --sel 1 : c'est le deuxième candidat qui part dans la ligne.
 check 'la ligne complétée revient' $etat.Left 'winget install Git.MinGit'
-check 'le cadre a ses bordures'    ($etat.Lignes -ge 5) $true
+# Deux candidats entre deux bordures. Compter les lignes ne suffisait pas : l'assertion
+# attendait encore les cinq lignes du cadre d'avant, et échouait sans qu'on le voie.
+check 'le cadre a ses bordures'    "$($etat.Lignes.Count) $($etat.Lignes[0].Contains('╭')) $($etat.Lignes[-1].Contains('╯'))" '4 True True'
+
+section 'une liste de noms qui contiennent le mot n''en désigne aucun (#220)'
+# Rien ne commence par « mingit » ; un nom le contient. ⏎ et ⇥ ne doivent pas le prendre
+# avant ↓ : une faute de frappe installerait un inconnu.
+$partout = & $jigger {
+    function etat { "$($script:Count)/$($script:Sel)/$($script:Enter)/$($script:Focused)/$(Test-JiggerChoix)/$($script:Left)" }
+    $ligne = 'winget install mingit'
+    $script:Sel = -1; $script:Focused = $false
+    $null = Get-JiggerFrame $ligne 5 80
+    etat
+    # ↓, tel que Step-JiggerSelection le compte.
+    $script:Sel++; $script:Focused = $true
+    $null = Get-JiggerFrame $ligne 5 80
+    etat
+    # Taper encore : la ligne a changé, donc plus rien n'est choisi — et le clavier est rendu.
+    $script:Sel = -1
+    $null = Get-JiggerFrame 'winget install mingi' 5 80
+    etat
+    # Une liste ordinaire désigne son premier candidat, comme avant.
+    $script:Sel = -1; $script:Focused = $false
+    $null = Get-JiggerFrame 'winget install Git.' 5 80
+    etat
+    "variable : [$($env:JIGGER_PARTOUT)]"
+}
+check 'au départ, la ligne est telle quelle' $partout[0] '1/-1/False/False/False/winget install mingit'
+check 'après ↓, le nom est choisi'           $partout[1] '1/0/True/True/True/winget install Git.MinGit'
+check 'après une lettre, il ne l''est plus'  $partout[2] '1/-1/False/False/False/winget install mingi'
+check 'une liste ordinaire désigne toujours' $partout[3] '2/0/True/False/True/winget install Git.Git'
+# Elle ne doit pas passer aux programmes lancés d'ici : un greffon d'avant y croirait.
+check 'la variable ne reste pas'             $partout[4] 'variable : []'
 
 section 'le dessin sauve et restaure le curseur'
 $ESC = [char]27
@@ -482,7 +514,11 @@ try {
     # vu. CP850 n'existe pas partout (.NET Core hors Windows ne la fournit pas), donc le cas
     # est ANNONCÉ plutôt que fatal — la suite doit rester verte sur macOS et Linux, comme
     # l'en-tête de ce fichier le veut.
-    $reponse = & pwsh -NoProfile -Command '
+    # Hors de Windows, ce chemin est un nom de fichier relatif : le module y crée un cache là où
+    # il tourne. Autant que ce soit dans le dossier jetable de la suite — y compris pour ce
+    # qu'il lance en fond, qui suit le dossier du processus et non celui de PowerShell.
+    $reponse = & pwsh -NoProfile -WorkingDirectory $cache -Command '
+        [Environment]::CurrentDirectory = $PWD.ProviderPath
         try { [Console]::OutputEncoding = [Text.Encoding]::GetEncoding(850) } catch { }
         $page = [Console]::OutputEncoding.CodePage
         Import-Module $env:JIGGER_MODULE_SONDE -Force
