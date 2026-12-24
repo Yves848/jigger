@@ -9,40 +9,52 @@
        de personne, et l'indexer ferait remonter « page not found » sur le nom
        du projet. Elle est donc absente du sitemap et refuse l'indexation. -->
   <meta name="robots" content="noindex, follow">
-  <meta name="theme-color" content="#1e1e2e">
+  <meta name="theme-color" content="#030612">
   <link rel="icon" href="/jigger-icon.svg">
+  <link rel="preload" href="/assets/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
 </head>
-<body>
+<body class="guide">
   <!-- EN-TÊTE : copie exacte de celui d'index.html, hormis la classe « on ».
        Aucun lien n'est marqué courant : on n'est sur aucune des quatre pages. -->
+  <a class="skip" href="#top" data-i18n="nav.skip">Skip to content</a>
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="/">jigger</a>
-      <nav aria-label="Main navigation">
-        <a href="/" data-i18n="nav.home">Home</a>
-        <a href="/parcours.html" data-i18n="nav.tour">Guided tour</a>
-        <a href="/utiliser.html" data-i18n="nav.use">Use it</a>
-        <a href="/ssh.html" data-i18n="nav.ssh">SSH</a>
-      </nav>
-      <div class="os-toggle" role="group" aria-label="Operating system">
-        <button type="button" data-os="macos" aria-pressed="true">macOS</button>
-        <button type="button" data-os="windows" aria-pressed="false">Windows</button>
-        <button type="button" data-os="omarchy" aria-pressed="false">Omarchy</button>
+      <a class="brand" href="/"><img src="/jigger-icon.svg" width="38" height="38" alt="">jigger</a>
+      <button id="burger" aria-controls="menu" aria-expanded="false" aria-label="Menu" hidden><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#menu"></use></svg><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#close"></use></svg></button>
+      <div id="menu">
+        <nav aria-label="Navigation">
+          <a href="/" data-i18n="nav.home">Overview</a>
+          <a href="/#popup" data-i18n="nav.features">Features</a>
+          <a href="/parcours.html" data-i18n="nav.tour">Guided tour</a>
+          <a href="/utiliser.html" data-i18n="nav.use">Guide</a>
+          <a href="/ssh.html" data-i18n="nav.ssh">SSH</a>
+        </nav>
+        <div class="preferences">
+          <label class="platform">
+            <span class="sr" data-i18n="nav.os">Operating system</span>
+            <select id="platform">
+              <option value="macos">macOS</option>
+              <option value="windows">Windows</option>
+              <option value="omarchy">Omarchy</option>
+            </select><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#arrow"></use></svg>
+          </label>
+          <div class="lang-toggle" role="group" aria-labelledby="language">
+            <span class="sr" id="language" data-i18n="nav.language">Language</span>
+            <button type="button" data-lang="en" aria-pressed="true" lang="en" aria-label="English">EN</button>
+            <button type="button" data-lang="fr" aria-pressed="false" lang="fr" aria-label="Français">FR</button>
+          </div>
+        </div>
       </div>
-      <div class="lang-toggle" role="group" aria-label="Language">
-        <button type="button" data-lang="en" aria-pressed="true">EN</button>
-        <button type="button" data-lang="fr" aria-pressed="false">FR</button>
-      </div>
+      <a class="btn primary download" href="/utiliser.html#telecharger"><span data-i18n="hero.download">Download</span><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#download"></use></svg></a>
     </div>
   </header>
 
   <main id="top">
     <section class="page-head">
       <div class="wrap">
-        <p class="eyebrow" data-i18n="e404.eyebrow">404</p>
-        <h1 data-i18n="e404.h1">Nothing at this address.</h1>
+        <h1 data-i18n="e404.h1">404 · Page not found</h1>
         <p class="lede" data-i18n="e404.lede">The site has four pages, and this is not one of them. The links above lead to all of them; the guided tour is the one to start with.</p>
         <p class="foot-links">
           <a href="/parcours.html" data-i18n="e404.tour">The guided tour <span class="arw">→</span></a>

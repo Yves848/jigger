@@ -1,35 +1,23 @@
 <!doctype html>
+<html lang="en">
 <meta charset="utf-8">
-<title>og — jigger</title>
-<!-- Gabarit de l'image d'aperçu. NON DÉPLOYÉ : il ne sert qu'à produire og.png.
-     Servir le dossier, ouvrir cette page dans une fenêtre de 1200×630, capturer. -->
+<title>jigger — social preview</title>
+<link rel="stylesheet" href="styles.css">
 <style>
-  html, body { margin: 0; }
-  body {
-    width: 1200px; height: 630px; overflow: hidden;
-    background: #1e1e2e;
-    background-image: radial-gradient(900px 560px at 78% -10%, rgba(203,166,247,.28), transparent 60%);
-    color: #cdd6f4;
-    font-family: system-ui, -apple-system, "SF Pro Text", sans-serif;
-    display: flex; flex-direction: column; justify-content: center; gap: 26px;
-    padding: 0 72px; box-sizing: border-box;
-  }
-  h1 { font-size: 54px; margin: 0; line-height: 1.1; }
-  h1 em { color: #89b4fa; font-style: normal; }
-  pre {
-    font-family: ui-monospace, "SF Mono", Menlo, monospace;
-    font-size: 19px; line-height: 1.4; margin: 0;
-    background: #181825; border: 1px solid #6c7086;
-    border-radius: 14px; padding: 22px 26px; white-space: pre;
-  }
+  body { width: 1200px; height: 630px; overflow: hidden; background: url(assets/crepuscule.webp) center / cover; text-align: center; }
+  .brand { margin: 42px auto 26px; width: fit-content; font-size: 30px; }
+  h1 { font-size: 72px; line-height: 1.04; }
+  pre { margin: 36px auto 0; width: fit-content; padding: 28px 40px; background: #080e22ce;
+    border: 1px solid var(--border); border-radius: 20px; box-shadow: var(--shadow);
+    text-align: left; font-size: 19px; line-height: 1.36; backdrop-filter: blur(14px); }
 </style>
-<h1>jigger — <em>as you type.</em></h1>
+<div class="brand"><img src="jigger-icon.svg" width="48" height="48" alt="">jigger 0.23.0</div>
+<h1>All your packages.<br><em>One syntax.</em></h1>
 <pre>❯ brew install fire
-╭──────────────────────────────────────────────────────────╮
-│❯ brew install                               jigger 0.23.0│
-│  ▣  firealpaca                                           │
+╭─ brew install ──────────────────────────────────── 1/17 ─╮
+│▌ ▣  firealpaca                Digital painting software  │
+│  ▣  firebase-admin                                       │
 │  ◆  firebase-cli                                         │
 │  ▣  firebird-emu                                         │
-│                                                          │
-│   ⇥  insert   ↩  execute   ↓  browse   ^G  close         │
-╰──────────────────────────────────────────────────────────╯</pre>
+╰─ ⇥ insert  ↩ execute  ↓ browse  ^G close ────────────────╯</pre>
+</html>
