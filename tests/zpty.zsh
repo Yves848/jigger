@@ -145,7 +145,7 @@ _drain() {
   local chunk all=''
   while zpty -r -t z chunk 2>/dev/null; do
     all+=$chunk
-    if [[ $chunk == *$'\e[6n'* ]]; then
+    if [[ $chunk == *$'\e[6n'* ]] && (( ! ${_jigger_test_muet:-0} )); then
       # Un texte à glisser juste avant la réponse, comme s'il arrivait pendant la question
       # (cf. suite_collage). Un fichier, parce que _drain tourne dans une substitution de
       # commande : une variable remise à vide ici ne le serait pas chez l'appelant.
@@ -208,11 +208,12 @@ jigger_type() {
 #
 #   T:<texte>  tapé, caractère par caractère, comme jigger_type ;
 #   C:<texte>  collé, entre les balises du collage (ESC[200~ … ESC[201~) que zsh demande ;
-#   N:<texte>  collé nu, d'une seule écriture : un terminal qui ne pose pas ces balises.
+#   N:<texte>  collé nu, d'une seule écriture : un terminal qui ne pose pas ces balises ;
+#   M:<texte>  tapé, sur un terminal trop lent pour dire où est le curseur.
 jigger_etapes() {
   local rc=$1 etape texte out='' ; shift
   local -a envois
-  local -i n=0 i j
+  local -i n=0 i j _jigger_test_muet
   if [[ -z $rc ]]; then
     rc=${TMPDIR:-/tmp}/jigger-zpty-rc.zsh
     _jigger_rc $rc
@@ -226,8 +227,9 @@ jigger_etapes() {
     (( n += 1 ))
     out+="§$n§"
     texte=${etape#?:}
+    _jigger_test_muet=0; [[ $etape == M:* ]] && _jigger_test_muet=1
     case $etape in
-      (T:*) envois=( "${(@s::)texte}" ) ;;
+      ([TM]:*) envois=( "${(@s::)texte}" ) ;;
       (C:*) envois=( $'\e[200~'$texte$'\e[201~' ) ;;
       (N:*) envois=( "$texte" ) ;;
     esac
@@ -608,6 +610,62 @@ suite_entree() {
 
 }
 
+# Rien ne commence par le mot : ceux qui le contiennent s'affichent, et aucun n'est choisi
+# (#220). La panne serait muette : ⏎ sur une faute de frappe installerait un inconnu. Seule
+# la commande reçue par `brew` en juge.
+#
+# partout_rc pose un catalogue à soi, frais, où rien ne commence par « player ».
+partout_rc() {
+  local cache=${TMPDIR:-/tmp}/jigger-zpty-catalogue
+  mkdir -p $cache
+  print -rl -- dmidiplayer mplayer plan9port wget > $cache/formulae
+  print -rl -- 5kplayer vlc > $cache/casks
+  _jigger_rc $1 "export JIGGER_CACHE_DIR=$cache HOMEBREW_PREFIX=$cache"
+}
+# partout_recu joue des étapes et rend ce que `brew` a reçu, seul.
+partout_recu() {
+  local out=$(visible "$(jigger_etapes $rc "$@")")
+  print -r -- "${${out##*CMD:\[}%%\]*}"
+}
+
+suite_partout() {
+  local out rc=${TMPDIR:-/tmp}/jigger-zpty-partout.zsh
+  partout_rc $rc
+
+  print -r -- "→ les noms qui contiennent le mot, et pourquoi ils sont là"
+  out=$(visible "$(jigger_etapes $rc 'T:brew install player')")
+  check "ils sont proposés"               "$out" '5kplayer'
+  check "aucun n'est courant"             "$out" ' –/3 '
+  check "le pied le dit"                  "$out" 'contient « player »  ↓ parcourir  ^G fermer'
+
+  print -r -- "→ ⏎ n'en prend jamais un de lui-même"
+  check "⏎ seul"                          "$(partout_recu $'T:brew install player\n')"         'install player'
+  check "⇥ puis ⏎"                        "$(partout_recu $'T:brew install player\t\n')"       'install player'
+  check "↓, une lettre, puis ⏎"           "$(partout_recu $'T:brew install playe\e[Br\n')"     'install player'
+  check "↓, une lettre, ⇥ puis ⏎"         "$(partout_recu $'T:brew install playe\e[Br\t\n')"   'install player'
+  check "↓ ↑ puis ⏎"                      "$(partout_recu $'T:brew install player\e[B\e[A\n')" 'install player'
+  # En regex, « player » trouve les mêmes noms et désigne le premier. Quitter ce mode ne le
+  # garde pas choisi.
+  check "↓ en regex, puis ^R"             "$(partout_recu $'T:brew install w\x12\e[B\x7fplayer\x12\n')" 'install player'
+  # Le terminal n'a pas répondu à la dernière lettre : le cadre à l'écran est celui de la
+  # ligne d'avant, où un nom était désigné. Ce n'est pas lui qui doit partir.
+  check "⏎ sur un cadre en retard"        "$(partout_recu 'T:brew install pla' 'M:y' $'T:\n')"    'install play'
+}
+
+suite_partout_choix() {
+  local rc=${TMPDIR:-/tmp}/jigger-zpty-partout.zsh
+  partout_rc $rc
+
+  print -r -- "→ ↓ entre dans la liste : là, un nom est choisi"
+  check "↓ ⏎"                             "$(partout_recu $'T:brew install player\e[B\n')"      'install --cask 5kplayer'
+  check "↓ ↓ ⏎"                           "$(partout_recu $'T:brew install player\e[B\e[B\n')"  'install dmidiplayer'
+  check "↓ ⇥ ⏎"                           "$(partout_recu $'T:brew install player\e[B\t\n')"    'install --cask 5kplayer'
+
+  print -r -- "→ une liste ordinaire désigne toujours son premier candidat"
+  check "⏎ complète"                      "$(partout_recu $'T:brew install w\n')"               'install wget'
+  check "après ↓ et une lettre, aussi"    "$(partout_recu $'T:brew install p\e[Bl\n')"         'install plan9port'
+}
+
 suite_prompt() {
   local out
 
@@ -862,7 +920,7 @@ bilan() {
 # Les parties de la suite ne partagent rien : chacune ouvre ses propres pseudo-terminaux et
 # pose ses fichiers dans son TMPDIR. Elles se jouent donc en même temps — la suite passe son
 # temps à attendre des touches, pas à calculer — et leurs sorties s'impriment dans l'ordre.
-local -a parties=(reglages affichage navigation entree prompt chargement collage_balise collage_nu)
+local -a parties=(reglages affichage navigation entree partout partout_choix prompt chargement collage_balise collage_nu)
 
 suite() {
   local banc partie

@@ -553,7 +553,18 @@ func runRender(args []string) int {
 
 	appliquerProfil(colorProfile(*color))
 
-	res := complete.CompleteAvec(*line, *regex)
+	// Quand rien ne commence par le mot, montrer ce qui le contient (#220). Aucun de ces noms
+	// n'est désigné, et le greffon doit le savoir : celui d'avant pose le candidat 0 sans
+	// qu'on l'ait choisi, et ⏎ lui ferait installer un inconnu. Il reste en mémoire dans un
+	// shell déjà ouvert quand le binaire est mis à jour. Le nouveau s'annonce donc par une
+	// variable — qu'un binaire plus ancien ignore, là où un drapeau inconnu ferait échouer
+	// l'appel et disparaître le popup.
+	var res complete.Result
+	if !*regex && os.Getenv("JIGGER_PARTOUT") == "1" {
+		res = complete.CompletePartout(*line)
+	} else {
+		res = complete.CompleteAvec(*line, *regex)
+	}
 
 	// Un fournisseur qui se tait ne fait dessiner aucun cadre : on n'émet que la ligne
 	// de métadonnées. C'est le protocole que les deux greffons connaissent déjà — une
@@ -616,8 +627,19 @@ func runRender(args []string) int {
 		frame.Empty, frame.Keys = etatVide(res, *regex)
 	}
 
+	// Une liste ordinaire désigne toujours un candidat, le premier à défaut. Une liste de
+	// noms qui contiennent le mot n'en désigne un qu'une fois qu'on y est entré par ↓.
+	choisi := !res.Partout || (*focus && *sel >= 0)
+
 	left := *line
-	if len(frame.Items) > 0 {
+	if len(frame.Items) > 0 && !choisi {
+		frame.Sel, frame.Focused = -1, false
+		frame.Contexte = i18n.Tf("popup.contains", res.Word)
+		frame.Keys = []ui.Key{
+			{Key: "↓", Label: i18n.T("popup.browse")},
+			{Key: "^G", Label: i18n.T("popup.close")},
+		}
+	} else if len(frame.Items) > 0 {
 		frame.Sel = min(max(*sel, 0), len(frame.Items)-1)
 		frame.Offset = ui.ScrollOffset(frame.Sel, len(frame.Items), *rows)
 		left = res.Prefix + res.InsertItem(frame.Items[frame.Sel])
@@ -633,7 +655,9 @@ func runRender(args []string) int {
 	// mettait plus à jour qu'un seul paquet, `brew⏎` lançait `brew install`. La ligne part
 	// donc telle quelle. ⇥ insère toujours (`left` ne change pas) : c'est un geste
 	// explicite, et il se défait ; ↓ puis ⏎ aussi, puisque le focus est un choix.
-	enter := *focus || res.Word != ""
+	//
+	// Et jamais quand rien n'est choisi dans une liste de noms qui contiennent le mot.
+	enter := (*focus || res.Word != "") && (choisi || len(frame.Items) == 0)
 
 	fmt.Printf("count=%d\tsel=%d\texec=%s\tenter=%s\tleft=%s\n",
 		len(frame.Items), frame.Sel, boolField(res.Executable), boolField(enter), left)
@@ -659,6 +683,9 @@ func etatVide(res complete.Result, regex bool) (string, []ui.Key) {
 		return i18n.T("popup.empty"), nil
 	case !res.Catalogue:
 		return i18n.Tf("popup.nostart", res.Word), nil
+	case res.Partout:
+		// Cherché partout, déjà : ^R chercherait au même endroit.
+		return i18n.Tf("popup.nowhere", res.Word), nil
 	case !regex:
 		return i18n.Tf("popup.nostart", res.Word),
 			[]ui.Key{{Key: "^R", Label: i18n.T("popup.search_anywhere")}}

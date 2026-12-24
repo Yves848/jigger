@@ -31,6 +31,8 @@ type Frame struct {
 	FilterView string // ligne de filtre déjà rendue (mode pick) ; "" = pas de ligne
 	Empty      string // message affiché quand il n'y a aucun candidat
 	Keys       []Key  // rappels de touches du pied
+	// Contexte ouvre le pied, avant les touches : ce que la liste a de particulier.
+	Contexte string
 	// Description dit ce qu'est le candidat courant ; vide si on ne sait pas.
 	Description string
 	// Focused dit si le popup a le clavier — c'est-à-dire si les flèches lui reviennent
@@ -200,8 +202,8 @@ func (f Frame) compteur() string {
 
 func compteur(sel, n int) string {
 	total := estompe(hintStyle).Render("/" + strconv.Itoa(n))
-	if sel < 0 || sel >= n {
-		return estompe(hintStyle).Render(strconv.Itoa(n))
+	if sel < 0 || sel >= n { // des candidats, dont aucun n'est choisi
+		return estompe(hintStyle).Render("–") + total
 	}
 	return nameStyle.Render(strconv.Itoa(sel+1)) + total
 }
@@ -434,6 +436,9 @@ func couleur(badge string) lipgloss.Style {
 // touche — la sortie — qui partait la première. Trois tenues, de la plus bavarde à la plus
 // sèche ; la première qui tient gagne. La dernière touche garde son libellé le plus
 // longtemps : savoir fermer est ce qu'on doit pouvoir lire en dernier.
+//
+// Le contexte, quand il y en a un, ouvre le pied et compte dans la place prise. Il n'est
+// coupé qu'une fois tous les libellés partis.
 func (f Frame) footer(largeur int) string {
 	tenues := []func(i int) bool{
 		func(int) bool { return true },
@@ -450,9 +455,18 @@ func (f Frame) footer(largeur int) string {
 			}
 			parts = append(parts, p)
 		}
-		if pied = strings.Join(parts, pad(2)); lipgloss.Width(pied) <= largeur {
+		touches := strings.Join(parts, pad(2))
+		if pied = f.avecContexte(f.Contexte, touches); lipgloss.Width(pied) <= largeur {
 			break
 		}
+		pied = f.avecContexte(tronquer(f.Contexte, largeur-lipgloss.Width(touches)-2), touches)
 	}
 	return clip(pied, max(largeur, 0))
+}
+
+func (f Frame) avecContexte(contexte, touches string) string {
+	if contexte == "" {
+		return touches
+	}
+	return estompe(hintStyle).Render(contexte) + pad(2) + touches
 }

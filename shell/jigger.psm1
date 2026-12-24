@@ -220,7 +220,9 @@ $CLREOL  = "$ESC" + '[K'   # efface jusqu'au bord droit
 $CLRDOWN = "$ESC" + '[J'   # efface tout ce qui suit à l'écran
 
 # ── État du popup ─────────────────────────────────────────────────────────────────────
-$script:Sel       = 0      # candidat courant
+# Candidat courant ; -1 : rien n'est choisi. `render` désigne alors le premier — sauf dans une
+# liste de noms qui contiennent le mot sans commencer par lui, où personne ne l'a choisi (#220).
+$script:Sel       = -1
 $script:SelLine   = ''     # ligne pour laquelle $Sel a un sens
 $script:Dismissed = $false # ^G : popup fermé jusqu'à la fin de la ligne
 $script:Count     = 0      # candidats du dernier rendu
@@ -406,7 +408,7 @@ function Save-JiggerPaste {
         $script:Retard = $false
         $script:Colle = Get-JiggerLine
         $script:Focused = $false
-        $script:Sel = 0
+        $script:Sel = -1
         $script:Count = 0
         $script:Frame = ''
         $script:Key = ''
@@ -431,14 +433,25 @@ function Test-JiggerActive {
     return $script:Count -gt 0
 }
 
+# Test-JiggerChoix : un candidat est-il choisi ? Toujours dans une liste ordinaire, dont le
+# premier est désigné d'office ; seulement après ↓ dans une liste de noms qui contiennent le
+# mot. ⇥ n'insère rien tant qu'il n'y en a pas : ⇥⏎ est un réflexe.
+function Test-JiggerChoix { return $script:Sel -ge 0 }
+
 # Get-JiggerFrame appelle le binaire et met à jour l'état. Rend $false s'il n'y a rien à
 # afficher.
 function Get-JiggerFrame([string]$Buffer, [int]$Rows, [int]$Columns) {
     $focus = if ($script:Focused) { 'true' } else { 'false' }
     $extra = @()
     if ($script:Regex) { $extra += '--regex' }
-    $out = & $script:Exe render --line $Buffer --sel $script:Sel --cols $Columns `
-                --rows $Rows --color $script:Color --focus=$focus @extra 2>$null
+    # JIGGER_PARTOUT dit au binaire que ce module sait ne rien choisir (sel=-1) : sans elle,
+    # il ne rend pas de liste où aucun candidat n'est désigné (cf. runRender). Elle ne vit que
+    # le temps de l'appel : un shell lancé d'ici, au greffon plus ancien, en hériterait.
+    $env:JIGGER_PARTOUT = '1'
+    try {
+        $out = & $script:Exe render --line $Buffer --sel $script:Sel --cols $Columns `
+                    --rows $Rows --color $script:Color --focus=$focus @extra 2>$null
+    } finally { $env:JIGGER_PARTOUT = $null }
     if ($LASTEXITCODE -ne 0 -or $null -eq $out) { return $false }
     $lines = @($out)
     if ($lines.Count -lt 2) { return $false }
@@ -460,6 +473,8 @@ function Get-JiggerFrame([string]$Buffer, [int]$Rows, [int]$Columns) {
     # Absent (binaire plus ancien) : le comportement d'avant. Sinon, enter=0 dit qu'au mot vide
     # sans le focus rien n'a été choisi — ⏎ part tel quel au lieu de poser le premier venu.
     $script:Enter = $champs['enter'] -ne '0'
+    # Des candidats, et aucun de choisi : le popup n'a pas le clavier. ↑ reste l'historique.
+    if ($script:Count -gt 0 -and $script:Sel -lt 0) { $script:Focused = $false }
     $script:Frame = ($lines[1..($lines.Count - 1)]) -join "`n"
     return $true
 }
@@ -608,23 +623,26 @@ function Update-JiggerPopup {
         if ($tiennent -lt 1) { Hide-JiggerPopup; return }
         $rows = [Math]::Min($script:Rows, $tiennent)
 
-        # Changer la ligne change la liste : le candidat courant redevient le premier.
+        # Changer la ligne change la liste : ce qui était choisi ne l'est plus.
         if ($buffer -ne $script:SelLine) {
-            $script:Sel = 0
+            $script:Sel = -1
             $script:SelLine = $buffer
         }
 
         # La signature porte TOUT ce dont le cadre dépend — le mode de filtre compris,
         # sans quoi une bascule ^R ne redessinerait rien : la ligne n'a pas changé.
-        $signature = "$buffer|$($script:Sel)|$($script:Focused)|$largeur|$rows|$($script:Regex)"
-        if ($signature -ne $script:Key) {
-            $script:Key = $signature
+        $reste = "$largeur|$rows|$($script:Regex)"
+        if ("$buffer|$($script:Sel)|$($script:Focused)|$reste" -ne $script:Key) {
+            $script:Key = "$buffer|$($script:Sel)|$($script:Focused)|$reste"
             if (-not (Get-JiggerFrame $buffer $rows $largeur)) {
                 $script:Frame = ''
                 $script:Count = 0
                 Hide-JiggerPopup
                 return
             }
+            # Le rendu a dit quel candidat est courant : la signature le suit, sans quoi le
+            # redessin suivant relancerait le binaire pour le même cadre.
+            $script:Key = "$buffer|$($script:Sel)|$($script:Focused)|$reste"
         }
         if ($script:Frame) { Show-JiggerPopup }
         $script:Failures = 0
@@ -643,7 +661,7 @@ function Update-JiggerPopup {
 # où il a été frappé, et l'écran a défilé : il n'y a plus rien à effacer.
 function Reset-JiggerLine {
     Resume-JiggerPrediction   # filet : la vue de PSReadLine ne doit jamais rester rangée
-    $script:Sel = 0
+    $script:Sel = -1
     $script:SelLine = ''
     $script:Focused = $false
     $script:Dismissed = $false
@@ -660,7 +678,8 @@ function Reset-JiggerLine {
 # Step-JiggerSelection décide de ce que fait une flèche, et rend $true si le popup l'a
 # prise. C'est là que vit le focus, et la règle tient en deux phrases :
 #
-#   • ↓ fait entrer dans la liste (et y descend). Le popup a dès lors le clavier.
+#   • ↓ fait entrer dans la liste (et y descend). Le popup a dès lors le clavier. Là où
+#     rien n'était choisi, elle va sur le premier candidat : c'est ce geste qui choisit.
 #   • ↑ y remonte, et rend la main dès qu'on est déjà sur le premier candidat.
 #
 # Hors focus, les deux flèches restent l'historique du shell — c'est le point : on ne
@@ -701,7 +720,7 @@ function Set-JiggerCandidate {
     Write-JiggerCandidate
     $script:Key = ''                       # la ligne a changé : le cadre est à refaire
     $script:SelLine = $script:Left
-    $script:Sel = 0
+    $script:Sel = -1
     Update-JiggerPopup
 }
 
@@ -851,7 +870,10 @@ $script:RelaisEdition = @{
 # la tenait avant nous.
 $script:RelaisFin = @{
     'Enter'  = { param($key, $arg)
-                 if ($script:Enter -and (Test-JiggerCompletion (Test-JiggerActive) (Get-JiggerBuffer) $script:Left)) {
+                 # L'ordre compte : Test-JiggerActive rattrape un cadre en retard sur la frappe,
+                 # et c'est de celui-là qu'il faut lire Enter et Left.
+                 $actif = Test-JiggerActive
+                 if ($script:Enter -and (Test-JiggerCompletion $actif (Get-JiggerBuffer) $script:Left)) {
                      Write-JiggerCandidate
                  }
                  Hide-JiggerPopup; Reset-JiggerLine
@@ -908,7 +930,7 @@ function Invoke-JiggerRegex([string]$Buffer = (Get-JiggerBuffer)) {
         return $false
     }
     $script:Regex = -not $script:Regex
-    $script:Sel = 0
+    $script:Sel = -1
     # Le cadre mémorisé porte l'ancien mode : on le jette pour forcer un rendu.
     $script:Frame = ''
     # `$null =` : la valeur de retour est un contrat, rien ne doit s'y ajouter.
@@ -966,7 +988,7 @@ if ($script:Live) {
     Register-JiggerKey 'Ctrl+c' $script:RelaisFin['Ctrl+c'] 'CopyOrCancelLine' 'jigger:cancel'
 }
 
-# ⇥ : insère le candidat courant si le popup est là ; sinon sélecteur classique sur une
+# ⇥ : insère le candidat courant s'il y en a un ; sinon sélecteur classique sur une
 # ligne de gestionnaire (ou popup refermé), et complétion PowerShell normale partout
 # ailleurs.
 $null = Get-JiggerFallback $script:InsertKey 'TabCompleteNext'   # mémorise ce que ⇥ faisait
@@ -979,7 +1001,7 @@ Set-PSReadLineKeyHandler -Chord $script:InsertKey -BriefDescription 'jigger:inse
     [Microsoft.PowerShell.PSConsoleReadLine]::GetBufferState([ref]$line, [ref]$cursor)
     $buffer = if ($null -eq $line) { '' } else { $line.Substring(0, $cursor) }
 
-    if (Test-JiggerActive) {
+    if ((Test-JiggerActive) -and (Test-JiggerChoix)) {
         Set-JiggerCandidate
         return
     }
@@ -1001,8 +1023,8 @@ Set-PSReadLineKeyHandler -Chord $script:InsertKey -BriefDescription 'jigger:inse
             Update-JiggerPopup
             return
         }
-        # Popup allumé mais sans rien à proposer — aucun candidat, ou pas la place de
-        # l'afficher. ⇥ rend alors la main à la complétion du shell. Surtout pas au
+        # Popup allumé mais sans rien à insérer — aucun candidat, aucun de choisi, ou pas la
+        # place de l'afficher. ⇥ rend alors la main à la complétion du shell. Surtout pas au
         # sélecteur plein écran : il dessinerait par-dessus le prompt et attendrait une
         # touche, ce qui n'a rien à voir avec ce qu'on vient de demander.
         Invoke-JiggerFallback $script:InsertKey $key $arg 'TabCompleteNext'

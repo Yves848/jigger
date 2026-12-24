@@ -265,3 +265,38 @@ func TestContexteCourtResteEntier(t *testing.T) {
 		t.Errorf("l'adresse a été tronquée alors qu'elle tenait\n%s", rendu)
 	}
 }
+
+// Le pied d'une liste où rien n'est choisi commence par dire pourquoi elle est là. Quand la
+// place manque, ce sont les libellés des touches qui cèdent, puis la fin de ce texte ; les
+// touches restent.
+func TestLePiedDitCeQueLaListeContient(t *testing.T) {
+	lipgloss.SetColorProfile(termenv.Ascii)
+	f := Frame{
+		Title: "brew install", Items: items(28), Sel: -1, Contexte: "contient « player »",
+		Keys: []Key{{"↓", "parcourir"}, {"^G", "fermer"}},
+	}
+	for _, c := range []struct {
+		largeur int
+		pied    string
+	}{
+		{58, "contient « player »  ↓ parcourir  ^G fermer"},
+		{44, "contient « player »  ↓  ^G fermer"},
+		{34, "contient « player »  ↓  ^G"},
+		{26, "contient « pl…  ↓  ^G"},
+	} {
+		f.Width = c.largeur
+		lignes := strings.Split(f.Render(), "\n")
+		pied := strings.Trim(lignes[len(lignes)-1], "╰─╯ ")
+		if pied != c.pied {
+			t.Errorf("largeur %d : pied « %s », attendu « %s »", c.largeur, pied, c.pied)
+		}
+		if !strings.Contains(lignes[0], " –/28 ") {
+			t.Errorf("largeur %d : le compteur ne dit pas que rien n'est choisi : %s", c.largeur, lignes[0])
+		}
+		for _, l := range lignes {
+			if lipgloss.Width(l) != c.largeur+2 {
+				t.Errorf("largeur %d : ligne de %d colonnes : %s", c.largeur, lipgloss.Width(l), l)
+			}
+		}
+	}
+}

@@ -310,13 +310,21 @@ l'AUR. Un nom tapé en entier passe toujours premier, d'où qu'il vienne.
 | `^G` | ferme le popup pour la ligne en cours (`⇥` le rouvre) |
 | `^R` | bascule le filtre entre texte brut et expression rationnelle. Le titre du cadre affiche `[regex]` tant que c'est actif, et la touche retourne à la recherche inverse du shell dès que le popup n'est pas là. Sous PowerShell, un profil qui lie `^R` après l'import la reprend — cf. § 3 |
 
-Quatre choses à savoir, qui font l'essentiel du confort :
+Cinq choses à savoir, qui font l'essentiel du confort :
 
 - **`⏎` complète, puis exécute — dans la même frappe.** `winget li ⏎` lance
   `winget list` : c'est `⇥` qu'on n'a plus à taper, et cela vaut à tous les niveaux —
   verbe, sous-verbe, option, nom de paquet. Presser `⏎`, c'est dire « pars » : la ligne
   part, complétée si un candidat était désigné, telle quelle sinon. `^G` ferme le popup
   pour la ligne en cours si tu veux exécuter exactement ce que tu as tapé.
+- **Quand rien ne commence par ton mot, les noms qui le contiennent s'affichent.** `brew
+  install player` n'a aucun nom à compléter : le popup montre les 28 qui contiennent
+  « player », avec `–/28` dans le coin et `contient « player »` en bas. Aucun n'est choisi :
+  `⏎` exécute la ligne exactement telle que tapée et `⇥` revient au shell, parce qu'une faute
+  de frappe ne doit pas installer un inconnu. `↓` entre dans la liste ; `⇥` et `⏎` prennent
+  alors le nom courant. Dès qu'un nom commence par le mot, seuls ceux-là s'affichent :
+  `google-chrome` n'apparaît pas pour `chrome`, par lequel six noms de Homebrew commencent.
+  `^R` le trouve.
 - **Coller n'est pas taper.** Un texte collé n'ouvre pas le popup, et `⏎` l'exécute
   exactement tel que collé. La première touche qui modifie la ligne rend le popup, et `⇥`
   aussi. Là où le terminal ne balise pas les collages, et toujours sous PowerShell, un

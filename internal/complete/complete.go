@@ -47,6 +47,11 @@ type Result struct {
 	// installés, et se proposent dès qu'un nom est tapé (cf. SansRestriction).
 	Restreint bool
 
+	// Partout dit qu'aucun nom ne commence par le mot : les candidats, s'il y en a, le
+	// contiennent. Personne ne les a désignés — le mot tapé n'est peut-être qu'une faute de
+	// frappe —, et ⏎ ne doit donc jamais en prendre un de lui-même (cf. CompletePartout).
+	Partout bool
+
 	// subBrut est la sous-commande telle qu'elle a été TAPÉE. Sub, lui, est minusculé —
 	// c'est ce que les tables des gestionnaires attendent. La distinction ne servait à
 	// rien tant que toutes les sous-commandes étaient en minuscules ; elle est devenue
@@ -117,6 +122,24 @@ func estFacade(mot string) bool {
 	return m == "jigger" || m == "jg"
 }
 
+// mode dit comment une ligne se complète. Sa valeur zéro est le cas ordinaire : le mot est
+// le début du nom, et `upgrade` ne propose que ce qui est en retard.
+type mode struct {
+	regex   bool // le mot est une expression rationnelle
+	partout bool // le mot peut se trouver n'importe où dans le nom
+	tout    bool // `upgrade` propose tous les installés
+}
+
+func (o mode) filtre(mot string) Filtre {
+	f := NouveauFiltre(mot, o.regex)
+	f.Partout = o.partout
+	return f
+}
+
+func chercherDans(m pm.Manager) func(pm.Recherche) *pm.Catalog {
+	return func(r pm.Recherche) *pm.Catalog { return pm.Chercher(m, r) }
+}
+
 // Complete calcule le contexte et les candidats pour la ligne donnée, en interrogeant
 // le gestionnaire qu'elle nomme.
 func Complete(line string) Result { return CompleteAvec(line, false) }
@@ -126,10 +149,10 @@ func Complete(line string) Result { return CompleteAvec(line, false) }
 func SansRestriction(line string) Result {
 	premier, _, _ := strings.Cut(strings.TrimSpace(line), " ")
 	if estFacade(premier) {
-		return completeFacade(line, managers.Available(), pm.Chercher, false, true)
+		return completeFacade(line, managers.Available(), pm.Chercher, mode{tout: true})
 	}
 	m := managers.Detect(line)
-	return completeWith(line, m, func(r pm.Recherche) *pm.Catalog { return pm.Chercher(m, r) }, false, true)
+	return completeWith(line, m, chercherDans(m), mode{tout: true})
 }
 
 // CompleteAvec est Complete, en choisissant comment le mot filtre les **noms de paquets** :
@@ -143,6 +166,38 @@ func CompleteAvec(line string, regex bool) Result {
 	return completerNatif(line, managers.Detect(line), regex)
 }
 
+// CompletePartout est Complete, élargie : quand aucun nom de paquet ne commence par le mot,
+// elle rend ceux qui le contiennent, et le dit (Result.Partout).
+func CompletePartout(line string) Result {
+	premier, _, _ := strings.Cut(strings.TrimSpace(line), " ")
+	if estFacade(premier) {
+		return partoutFacade(line, managers.Available())
+	}
+	return partoutNatif(line, managers.Detect(line))
+}
+
+func partoutNatif(line string, m pm.Manager) Result {
+	res := completerNatif(line, m, false)
+	if !res.introuvable() {
+		return res
+	}
+	return completeWith(line, m, chercherDans(m), mode{partout: true})
+}
+
+func partoutFacade(line string, dispo []pm.Manager) Result {
+	res := completerFacade(line, dispo, false)
+	if !res.introuvable() {
+		return res
+	}
+	return completeFacade(line, dispo, pm.Chercher, mode{partout: true})
+}
+
+// introuvable dit qu'un mot a été cherché dans un catalogue et qu'aucun nom ne commence par
+// lui. Une note ou un silence n'en est pas un : le gestionnaire a mieux à dire, ou rien.
+func (r Result) introuvable() bool {
+	return r.Catalogue && r.Word != "" && len(r.Items) == 0 && r.Note == "" && !r.Silencieux
+}
+
 // Un catalogue n'est chargé que si la ligne attend un nom de paquet : `brew ⇥` propose des
 // sous-commandes, `brew install --⇥` des options, et ni les unes ni les autres ne s'y
 // trouvent. Le lire quand même coûtait de 18 à 70 ms par frappe (#214). Son âge, lui, reste
@@ -151,7 +206,7 @@ func CompleteAvec(line string, regex bool) Result {
 // Et quand un catalogue est chargé, c'est la partie que le mot désigne (pm.Chercher,
 // ADR-0013) : `yay -S fire` n'a que faire des 147 000 autres noms.
 func completerNatif(line string, m pm.Manager, regex bool) Result {
-	res := completeWith(line, m, func(r pm.Recherche) *pm.Catalog { return pm.Chercher(m, r) }, regex, false)
+	res := completeWith(line, m, chercherDans(m), mode{regex: regex})
 	if res.cat == nil {
 		pm.Veiller(m)
 	}
@@ -159,7 +214,7 @@ func completerNatif(line string, m pm.Manager, regex bool) Result {
 }
 
 func completerFacade(line string, dispo []pm.Manager, regex bool) Result {
-	res := completeFacade(line, dispo, pm.Chercher, regex, false)
+	res := completeFacade(line, dispo, pm.Chercher, mode{regex: regex})
 	for _, m := range dispo {
 		if res.catsParPM[m.Cmd()] == nil {
 			pm.Veiller(m)
@@ -175,12 +230,12 @@ func completerFacade(line string, dispo []pm.Manager, regex bool) Result {
 // compte : concaténer trois catalogues — 14 401 noms rien que pour winget — puis balayer
 // coûterait le budget de la frappe (cf. spec §5).
 func CompleteFacade(line string, dispo []pm.Manager, cats map[string]*pm.Catalog) Result {
-	return completeFacade(line, dispo, func(m pm.Manager, _ pm.Recherche) *pm.Catalog { return cats[m.Cmd()] }, false, false)
+	return completeFacade(line, dispo, func(m pm.Manager, _ pm.Recherche) *pm.Catalog { return cats[m.Cmd()] }, mode{})
 }
 
 // completeFacade reçoit de quoi charger un catalogue, pas les catalogues : elle seule sait,
 // une fois la ligne lue, si un gestionnaire en a besoin, et de quelle partie.
-func completeFacade(line string, dispo []pm.Manager, charger func(pm.Manager, pm.Recherche) *pm.Catalog, regex, tout bool) Result {
+func completeFacade(line string, dispo []pm.Manager, charger func(pm.Manager, pm.Recherche) *pm.Catalog, o mode) Result {
 	var prefix, word string
 	if i := strings.LastIndex(line, " "); i < 0 {
 		word = line
@@ -198,7 +253,7 @@ func completeFacade(line string, dispo []pm.Manager, charger func(pm.Manager, pm
 		mgrsParPM: indexParPM(dispo), catsParPM: map[string]*pm.Catalog{},
 	}
 	lw := strings.ToLower(word)
-	filtre := NouveauFiltre(word, regex)
+	filtre := o.filtre(word)
 	tables := managers.Tables(dispo)
 
 	// Premier mot : les verbes.
@@ -240,7 +295,7 @@ func completeFacade(line string, dispo []pm.Manager, charger func(pm.Manager, pm
 		}
 	}
 
-	res.Executable, res.Catalogue = true, true
+	res.Executable, res.Catalogue, res.Partout = true, true, o.partout
 	seulInstalles := true
 	for _, m := range dispo {
 		b, ok := m.(pm.Bindings)
@@ -253,7 +308,7 @@ func completeFacade(line string, dispo []pm.Manager, charger func(pm.Manager, pm
 		}
 		v := vivier{filtre: filtre, seulInstalles: liaison.Pool == pm.PoolInstalles}
 		seulInstalles = seulInstalles && v.seulInstalles
-		v.reduire(m, res.Sub, tout)
+		v.reduire(m, res.Sub, o.tout)
 		cat := charger(m, v.recherche())
 		if cat == nil {
 			continue
@@ -286,13 +341,13 @@ func indexParPM(dispo []pm.Manager) map[string]pm.Manager {
 // CompleteWith est Complete sur un gestionnaire et un catalogue donnés (tests, et tout
 // appelant qui a déjà chargé le catalogue).
 func CompleteWith(line string, m pm.Manager, cat *pm.Catalog) Result {
-	return completeWith(line, m, func(pm.Recherche) *pm.Catalog { return cat }, false, false)
+	return completeWith(line, m, func(pm.Recherche) *pm.Catalog { return cat }, mode{})
 }
 
 // completeWith n'appelle `charger` que dans la branche des noms de paquets, et laisse
 // Result.cat vide ailleurs : InsertItem rend alors le nom tel quel, ce qu'une sous-commande
 // et une option attendent.
-func completeWith(line string, m pm.Manager, charger func(pm.Recherche) *pm.Catalog, regex, tout bool) Result {
+func completeWith(line string, m pm.Manager, charger func(pm.Recherche) *pm.Catalog, o mode) Result {
 	var prefix, word string
 	if i := strings.LastIndex(line, " "); i < 0 {
 		word = line
@@ -354,7 +409,7 @@ func completeWith(line string, m pm.Manager, charger func(pm.Recherche) *pm.Cata
 		Executable: isPackage && !sansVerbes, mgr: m,
 	}
 	lw := strings.ToLower(word)
-	filtre := NouveauFiltre(word, regex)
+	filtre := o.filtre(word)
 
 	switch {
 	case isOption:
@@ -382,9 +437,9 @@ func completeWith(line string, m pm.Manager, charger func(pm.Recherche) *pm.Cata
 			res.Silencieux = true
 		}
 	default: // paquet
-		res.Catalogue = true
+		res.Catalogue, res.Partout = true, o.partout
 		v := vivier{filtre: filtre, seulInstalles: m.InstalledOnly(sub)}
-		v.reduire(m, sub, tout)
+		v.reduire(m, sub, o.tout)
 		cat := charger(v.recherche())
 		res.cat = cat
 		res.Items, res.Restreint = ranger(v.candidats(cat, ""), word, v.seulInstalles), v.restreint()

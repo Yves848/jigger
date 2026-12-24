@@ -174,6 +174,11 @@ encore été choisi, et la ligne part telle quelle. `brew uninstall ␣⏎` (␣
 désinstallait le premier paquet installé par ordre alphabétique ; `brew upgrade ␣⏎` ne
 mettait plus à jour que celui-là. `↓` puis `⏎`, ou `⇥`, prennent toujours le candidat courant.
 
+**Quand aucun nom de paquet ne commence par le mot, le popup montre ceux qui le
+contiennent** : `brew install player` affiche 28 noms au lieu d'aucun. Rien n'est choisi tant
+que `↓` n'est pas entrée dans la liste, donc `⏎` exécute la ligne exactement telle que
+tapée : une faute de frappe n'installe jamais un inconnu.
+
 **Coller n'est pas taper** : un texte collé n'ouvre pas le popup, ni pendant qu'il arrive ni
 une fois posé, et `⏎` l'exécute exactement tel que collé. La première touche qui modifie la
 ligne rend le popup, et `⇥` aussi. Dans un terminal qui ne balise pas les collages, et

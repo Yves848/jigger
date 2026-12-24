@@ -7,9 +7,9 @@ import (
 	"gitlab.yg-devworks.com/yves/jigger/internal/pm"
 )
 
-// Filtre décide si un **nom de paquet** correspond au mot en cours de saisie. Deux modes,
-// choisis par l'appelant : préfixe — le comportement historique du popup — ou expression
-// rationnelle.
+// Filtre décide si un **nom de paquet** correspond au mot en cours de saisie. Trois modes,
+// choisis par l'appelant : préfixe — le comportement historique du popup —, expression
+// rationnelle, ou « contient » (cf. CompletePartout).
 //
 // Il ne s'applique qu'aux noms de paquets. Les verbes, les sous-commandes et les options
 // gardent leur filtre par préfixe : ce sont des vocabulaires de quelques dizaines
@@ -21,6 +21,10 @@ type Filtre struct {
 	Regex  bool           // mode demandé
 	Vide   bool           // le mot est vide : tout correspond
 	Fautif bool           // mode regex, et le motif ne compile pas
+
+	// Partout retient les noms qui contiennent le mot, et non plus ceux qui commencent par
+	// lui. Le mot reste un texte : un point n'y vaut qu'un point.
+	Partout bool
 }
 
 // NouveauFiltre prépare le filtre une fois pour toutes, avant de balayer le catalogue :
@@ -56,6 +60,8 @@ func (f Filtre) Correspond(nom string) bool {
 		return false
 	case f.re != nil:
 		return f.re.MatchString(nom)
+	case f.Partout:
+		return strings.Contains(strings.ToLower(nom), f.mot)
 	default:
 		return strings.HasPrefix(strings.ToLower(nom), f.mot)
 	}
@@ -69,6 +75,8 @@ func (f Filtre) recherche(seulInstalles bool) pm.Recherche {
 	case f.Vide:
 	case f.Regex:
 		r.Garde = f.Correspond
+	case f.Partout:
+		r.Contient = f.brut
 	default:
 		r.Debut = f.brut
 	}

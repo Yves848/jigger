@@ -238,7 +238,9 @@ alias jg=jigger
 
 autoload -Uz add-zle-hook-widget
 
-typeset -g _jigger_sel=0        # candidat courant
+# Candidat courant ; -1 : rien n'est choisi. `render` désigne alors le premier — sauf dans une
+# liste de noms qui contiennent le mot sans commencer par lui, où personne ne l'a choisi (#220).
+typeset -g _jigger_sel=-1
 typeset -g _jigger_selline=''   # ligne pour laquelle _jigger_sel a un sens
 typeset -g _jigger_dismissed=0  # ^G : popup fermé jusqu'à la fin de la ligne
 # Mode de filtre du popup : 0 = préfixe (le comportement historique), 1 = expression
@@ -248,6 +250,7 @@ typeset -g _jigger_dismissed=0  # ^G : popup fermé jusqu'à la fin de la ligne
 typeset -g _jigger_regex=0
 typeset -g _jigger_count=0      # candidats du dernier rendu
 typeset -g _jigger_left=''      # LBUFFER après insertion du candidat courant
+typeset -g _jigger_ligne=''     # LBUFFER que ce dernier rendu décrit (cf. _jigger_a_jour)
 typeset -gi _jigger_enter=1     # ⏎ pose-t-il le candidat ? (champ enter= de render)
 typeset -g _jigger_frame=''     # cadre déjà rendu (évite un fork par redisplay)
 typeset -g _jigger_key=''       # signature du dernier rendu
@@ -355,7 +358,10 @@ _jigger_fetch() {
   (( _jigger_focused )) && focus=true
   local -a extra=()
   (( _jigger_regex )) && extra=( --regex )
-  out=$(command "$JIGGER_BIN" render --line "$LBUFFER" --sel "$_jigger_sel" --cols "$COLUMNS" \
+  _jigger_ligne=$LBUFFER
+  # JIGGER_PARTOUT dit au binaire que ce greffon sait ne rien choisir (sel=-1) : sans elle,
+  # il ne rend pas de liste où aucun candidat n'est désigné (cf. runRender).
+  out=$(JIGGER_PARTOUT=1 command "$JIGGER_BIN" render --line "$LBUFFER" --sel "$_jigger_sel" --cols "$COLUMNS" \
         --rows "$rows" --color "$(_jigger_color)" --focus=$focus $extra 2>/dev/null) || return 1
 
   local -a lines
@@ -372,6 +378,8 @@ _jigger_fetch() {
   _jigger_count=${m[count]:-0}
   _jigger_sel=${m[sel]:-0}   # jigger a ramené l'index dans les bornes
   _jigger_enter=${m[enter]:-1}   # absent (binaire plus ancien) : le comportement d'avant
+  # Des candidats, et aucun de choisi : le popup n'a pas le clavier. ↑ reste l'historique.
+  (( _jigger_count > 0 && _jigger_sel < 0 )) && _jigger_focused=0
 
   _jigger_frame=${(F)lines[2,-1]}
   return 0
@@ -526,6 +534,22 @@ _jigger_active() {
   (( _jigger_count > 0 ))
 }
 
+# _jigger_a_jour : le dernier rendu décrit-il bien la ligne ? Sinon il est refait.
+#
+# Il a une frappe de retard quand le terminal n'a pas dit à temps où est le curseur : rien
+# n'a été redessiné, et `left` porte encore le candidat du mot d'avant. « brew install pla »,
+# un « y » dans ce trou, et ⏎ lançait `brew install plan9port`.
+_jigger_a_jour() {
+  [[ $_jigger_ligne == "$LBUFFER" ]] && return 0
+  _jigger_sel=-1
+  _jigger_selline=$LBUFFER
+  if ! _jigger_fetch; then
+    _jigger_frame=''
+    _jigger_count=0
+  fi
+  _jigger_active
+}
+
 # Hook de redisplay : c'est lui qui fait vivre le popup. Il est appelé à chaque redessin
 # de la ligne, donc à chaque frappe ; on ne relance le binaire que si la ligne, la
 # sélection ou la géométrie ont bougé — le reste du temps, on réaffiche le cadre déjà
@@ -560,18 +584,21 @@ _jigger_redisplay() {
   fi
   local -i rows=$(( fits < JIGGER_ROWS ? fits : JIGGER_ROWS ))
 
-  # Changer la ligne change la liste : le candidat courant redevient le premier.
+  # Changer la ligne change la liste : ce qui était choisi ne l'est plus.
   if [[ $LBUFFER != $_jigger_selline ]]; then
-    _jigger_sel=0
+    _jigger_sel=-1
     _jigger_selline=$LBUFFER
   fi
 
-    # La clé porte TOUT ce dont le cadre dépend — le mode de filtre compris, sans quoi
-    # une bascule ^R ne redessinerait rien : la ligne, elle, n'a pas changé.
-    local key="$LBUFFER|$_jigger_sel|$_jigger_focused|$COLUMNS|$rows|$_jigger_regex"
-  if [[ $key != $_jigger_key ]]; then
-    _jigger_key=$key
+  # La clé porte TOUT ce dont le cadre dépend — le mode de filtre compris, sans quoi
+  # une bascule ^R ne redessinerait rien : la ligne, elle, n'a pas changé.
+  local reste="$COLUMNS|$rows|$_jigger_regex"
+  if [[ "$LBUFFER|$_jigger_sel|$_jigger_focused|$reste" != $_jigger_key ]]; then
+    _jigger_key="$LBUFFER|$_jigger_sel|$_jigger_focused|$reste"
     _jigger_fetch $rows || { _jigger_frame=''; _jigger_count=0; _jigger_erase; return }
+    # Le rendu a dit quel candidat est courant : la clé le suit, sans quoi le redessin
+    # suivant relancerait le binaire pour le même cadre.
+    _jigger_key="$LBUFFER|$_jigger_sel|$_jigger_focused|$reste"
   fi
   [[ -n $_jigger_frame ]] && _jigger_draw "$_jigger_frame"
 }
@@ -579,7 +606,8 @@ _jigger_redisplay() {
 # _jigger_step décide de ce que fait une flèche, et rend 0 si le popup l'a prise. C'est
 # là que vit le focus, et la règle tient en deux phrases :
 #
-#   • ↓ fait entrer dans la liste (et y descend). Le popup a dès lors le clavier.
+#   • ↓ fait entrer dans la liste (et y descend). Le popup a dès lors le clavier. Là où
+#     rien n'était choisi, elle va sur le premier candidat : c'est ce geste qui choisit.
 #   • ↑ y remonte, et rend la main dès qu'on est déjà sur le premier candidat.
 #
 # Hors focus, les deux flèches restent l'historique — c'est le point : on ne perd pas
@@ -617,7 +645,7 @@ _jigger_toggle_regex() {
   # c'est justement quand la liste est vide qu'on veut changer de mode.
   if (( JIGGER_LIVE )) && (( ! _jigger_dismissed && ! _jigger_colle )) && _jigger_is_watched; then
     _jigger_regex=$(( ! _jigger_regex ))
-    _jigger_sel=0
+    _jigger_sel=-1
     zle -R
     return 0
   fi
@@ -647,8 +675,9 @@ _jigger_bound_widget() {
 # la ligne part — complétée si un candidat était désigné, telle quelle sinon, sans qu'on
 # se demande à sa place si elle est correcte.
 #
-# Sauf au mot vide sans le focus : rien n'a été choisi, et `render` le dit (enter=0) —
-# `brew uninstall ␣⏎` part telle quelle au lieu de désinstaller le premier paquet venu.
+# Sauf quand rien n'a été choisi, et `render` le dit (enter=0) : au mot vide sans le focus —
+# `brew uninstall ␣⏎` part telle quelle au lieu de désinstaller le premier paquet venu —, et
+# dans une liste de noms qui contiennent le mot, tant que ↓ n'y est pas entrée.
 #
 # Reste à ne pas réécrire une ligne qui porte déjà son candidat : c'est tout ce que dit la
 # comparaison ci-dessous.
@@ -657,7 +686,7 @@ _jigger_bound_widget() {
 # opérande comme un **motif**. Une ligne qui porte un `*` ou un `[` — « scoop update * »,
 # entre autres — se comparerait alors par glob, et la règle se tromperait.
 _jigger_completable() {
-  _jigger_active || return 1
+  _jigger_active && _jigger_a_jour || return 1
   (( _jigger_enter )) || return 1
   [[ -n $_jigger_left && $_jigger_left != "$LBUFFER" ]]
 }
@@ -709,13 +738,14 @@ _jigger_insert() {
   POSTDISPLAY=''
   _jigger_key=''          # la ligne a changé : le cadre est à refaire
   _jigger_selline=$LBUFFER
-  _jigger_sel=0
+  _jigger_sel=-1
 }
 
-# ⇥ : insère le candidat courant si le popup est là ; sinon sélecteur classique sur une
+# ⇥ : insère le candidat courant s'il y en a un — pas dans une liste où rien n'est choisi :
+# ⇥⏎ est un réflexe, et y installerait un inconnu. Sinon sélecteur classique sur une
 # ligne brew (ou popup refermé), et complétion zsh normale partout ailleurs.
 _jigger_widget() {
-  if _jigger_active; then
+  if _jigger_active && _jigger_a_jour && (( _jigger_sel >= 0 )); then
     _jigger_insert
     return
   fi
@@ -734,8 +764,8 @@ _jigger_widget() {
       _jigger_key=''
       return
     fi
-    # Popup allumé mais sans rien à proposer — aucun candidat, ou pas la place de
-    # l'afficher. ⇥ rend alors la main à la complétion du shell. Surtout pas au sélecteur
+    # Popup allumé mais sans rien à insérer — aucun candidat, aucun de choisi, ou pas la
+    # place de l'afficher. ⇥ rend alors la main à la complétion du shell. Surtout pas au sélecteur
     # plein écran : il dessinerait par-dessus le prompt et attendrait une touche, ce qui
     # n'a rien à voir avec ce qu'on vient de demander.
     zle expand-or-complete
@@ -782,7 +812,7 @@ _jigger_line_finish() { _jigger_erase }
 _jigger_line_init() {
   _jigger_vu=0      # le verdict négatif ne vaut que pour une ligne (cf. _jigger_utilisable)
   _jigger_shown=0   # nouvelle ligne : l'écran a défilé, il n'y a plus rien à effacer
-  _jigger_sel=0
+  _jigger_sel=-1
   _jigger_selline=''
   _jigger_focused=0
   _jigger_dismissed=0

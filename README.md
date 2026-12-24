@@ -173,6 +173,10 @@ has been chosen yet, so the line goes as typed. `brew uninstall ␣⏎` (␣: th
 to remove the first installed package in alphabetical order; `brew upgrade ␣⏎` upgraded
 that one package only. `↓` then `⏎`, or `⇥`, still pick the current candidate.
 
+**When no package name starts with the word, the popup lists those that contain it**: `brew
+install player` shows 28 names instead of none. Nothing is chosen until `↓` enters the list,
+so `⏎` runs the line exactly as typed: a typing mistake never installs a stranger.
+
 **Pasting is not typing**: pasted text doesn't open the popup, neither while it arrives nor
 once it is there, and `⏎` runs it exactly as pasted. The next key that changes the line
 brings the popup back, and so does `⇥`. In a terminal that doesn't mark pastes, and always

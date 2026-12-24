@@ -24,6 +24,8 @@ var catalogue = map[string][nbLangues]string{
 	// et l'issue, parce que les autres installés restent proposés à qui tape leur nom.
 	"popup.no_update":  {"no known update — type a name", "aucune mise à jour connue — tape un nom"},
 	"popup.nostart":    {"nothing starts with \"%s\"", "rien ne commence par « %s »"},
+	"popup.nowhere":    {"no name contains \"%s\"", "aucun nom ne contient « %s »"},
+	"popup.contains":   {"contains \"%s\"", "contient « %s »"},
 	"popup.nomatch":    {"nothing matches \"%s\"", "rien ne correspond à « %s »"},
 	"popup.badpattern": {"invalid pattern: \"%s\"", "motif invalide : « %s »"},
 	// Ce que ^R fera, dans la bordure basse d'un cadre vide : l'issue, pas le mécanisme.

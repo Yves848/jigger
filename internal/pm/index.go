@@ -35,6 +35,8 @@ const marqueTri = "#jigger-tri-1\n"
 type Recherche struct {
 	// Debut retient les noms qui commencent par ce texte, sans égard à la casse.
 	Debut string
+	// Contient retient les noms où ce texte se trouve, n'importe où et sans égard à la casse.
+	Contient string
 	// Garde retient les noms pour lesquels elle rend vrai ; nil les retient tous. Elle
 	// oblige à regarder chaque nom, là où Debut va droit au but.
 	Garde func(nom string) bool
@@ -44,12 +46,16 @@ type Recherche struct {
 
 // Retient dit si un nom répond à la recherche, sans juger s'il est installé.
 func (r Recherche) Retient(nom string) bool {
-	return CommencePar(nom, r.Debut) && (r.Garde == nil || r.Garde(nom))
+	return CommencePar(nom, r.Debut) && contientTexte(nom, r.Contient) && (r.Garde == nil || r.Garde(nom))
 }
 
 // CommencePar dit si un nom commence par un texte, sans égard à la casse.
 func CommencePar(nom, debut string) bool {
 	return strings.HasPrefix(strings.ToLower(nom), strings.ToLower(debut))
+}
+
+func contientTexte(nom, texte string) bool {
+	return texte == "" || strings.Contains(strings.ToLower(nom), strings.ToLower(texte))
 }
 
 // Chercheur est le contrat optionnel d'un gestionnaire qui sait rendre une partie de son
@@ -209,21 +215,49 @@ func (ix Index) Parcourir(r Recherche, f func(nom, badge, qualifie string)) {
 	// cherche donc en regardant tout : rare, et juste.
 	if !estASCII(r.Debut) {
 		debut, garde := strings.ToLower(r.Debut), r.Garde
-		r = Recherche{Garde: func(nom string) bool {
+		r = Recherche{Contient: r.Contient, Garde: func(nom string) bool {
 			return strings.HasPrefix(strings.ToLower(nom), debut) && (garde == nil || garde(nom))
 		}}
 	}
-	for i := ix.debut(r.Debut); i < len(ix.lignes); {
+	sauter := func(i int) int { return i }
+	if r.Contient != "" && estASCII(r.Contient) {
+		sauter = ix.contenant(r.Contient)
+	}
+	for i := sauter(ix.debut(r.Debut)); i < len(ix.lignes); {
 		ligne, suite := ix.ligne(i)
-		i = suite
+		i = sauter(suite)
 		octets, reste, _ := bytes.Cut(ligne, tabulation)
 		if !commence(octets, r.Debut) {
 			return // trié : plus aucun nom ne commencera ainsi
 		}
-		if nom := string(octets); r.Garde == nil || r.Garde(nom) {
+		if nom := string(octets); contientTexte(nom, r.Contient) && (r.Garde == nil || r.Garde(nom)) {
 			badge, qualifie, _ := strings.Cut(string(reste), "\t")
 			f(nom, badge, qualifie)
 		}
+	}
+}
+
+// contenant rend de quoi aller, depuis un début de ligne, à la prochaine ligne où `texte`
+// apparaît, sans égard à la casse. Le texte peut s'y trouver ailleurs que dans le nom : à
+// l'appelant de vérifier.
+//
+// Un texte rare saute ainsi d'un nom à l'autre. Regarder chacun des 147 000 noms de yay
+// coûtait 35 ms par frappe.
+func (ix Index) contenant(texte string) func(int) int {
+	minuscules := func(source []byte) []byte {
+		out := make([]byte, len(source))
+		for i, c := range source {
+			out[i] = bas(c)
+		}
+		return out
+	}
+	lignes, cherche := minuscules(ix.lignes), minuscules([]byte(texte))
+	return func(i int) int {
+		n := bytes.Index(lignes[i:], cherche)
+		if n < 0 {
+			return len(lignes)
+		}
+		return i + bytes.LastIndexByte(lignes[i:i+n], '\n') + 1
 	}
 }
 
@@ -315,7 +349,7 @@ type Installe struct{ Nom, Version, Badge string }
 // marqués. Un installé absent du catalogue y entre avec son propre badge.
 func (ix Index) Catalogue(r Recherche, installes []Installe) *Catalog {
 	n := 0
-	if r.Debut == "" && r.Garde == nil && !r.Installes {
+	if r.Debut == "" && r.Contient == "" && r.Garde == nil && !r.Installes {
 		n = bytes.Count(ix.lignes, []byte{'\n'})
 	}
 	cat := NewCatalogDe(n)

@@ -146,6 +146,19 @@ func TestLaRechercheRendCeQueRendaitLeBalayage(t *testing.T) {
 		}
 	}
 
+	// Le mot n'importe où dans le nom (#220) — et dans le nom seulement : « extra » est
+	// partout dans les noms qualifiés, « R » et « A » dans les badges.
+	for _, mot := range append([]string{"ox7", "OX7", "extra", "\t", "e", "-git", "3", "öx", "É"}, mots[22:52]...) {
+		bas := strings.ToLower(mot)
+		for _, seulInstalles := range []bool{false, true} {
+			garde := func(nom string) bool { return strings.Contains(nom, bas) }
+			got := fiches(lire(Recherche{Contient: mot, Installes: seulInstalles}), seulInstalles)
+			if want := filtrer(reference[seulInstalles], garde); !reflect.DeepEqual(got, want) {
+				t.Fatalf("contient %q (installés=%v) : %d candidat(s), attendu %d", mot, seulInstalles, len(got), len(want))
+			}
+		}
+	}
+
 	// Le filtre qui regarde chaque nom : la regex d'aujourd'hui.
 	garde := func(n string) bool { return strings.Contains(strings.ToLower(n), "ox7") }
 	got := fiches(lire(Recherche{Garde: garde}), false)

@@ -5,7 +5,7 @@
 #   tests/render-golden.sh --verifier   # compare la sortie courante à la référence
 #
 # La sortie du popup est ce que le greffon lit à chaque frappe : elle ne doit pas bouger
-# d'un octet sans qu'on l'ait voulu. Le banc balaie 760 combinaisons — 19 lignes, 5
+# d'un octet sans qu'on l'ait voulu. Le banc balaie 800 combinaisons — 20 lignes, 5
 # largeurs, 4 profils de couleur, avec et sans focus.
 #
 # ── Un catalogue fixe, versionné ──────────────────────────────────────────────────────
@@ -56,6 +56,7 @@ preparer() {
   export HOME="$banc/home" XDG_CONFIG_HOME="$banc/home/.config" XDG_CACHE_HOME="$banc/home/.cache"
   export HOMEBREW_PREFIX="$banc/prefix"
   export SCOOP="$banc/scoop" SCOOP_GLOBAL="$banc/aucun" JIGGER_PACMAN_LOCAL="$banc/pacman" PATH="$banc/bin:$PATH"
+  export JIGGER_PARTOUT=1 # comme les deux greffons (cf. runRender)
   unset JIGGER_THEME NO_COLOR 2>/dev/null || true
   "$binaire" warm > /dev/null
 }
@@ -78,7 +79,7 @@ engendrer() {
   preparer
   n=10
   for ligne in "brew" "brew inst" "brew install fire" "brew install firefl" "brew uninstall " \
-               "brew upgrade " "brew upgrade fire" "brew install zzq" "brew list --" "winget install Git." \
+               "brew upgrade " "brew upgrade fire" "brew install refox" "brew install zzq" "brew list --" "winget install Git." \
                "scoop uninstall 7z" "yay -S fire" "yay -Qu " "jg upgrade " \
                "ssh " "jg" "jg inst" "jg install fire" "jg source "; do
     engendrer_ligne "$ligne" > "$banc/sorties/$n" &

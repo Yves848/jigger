@@ -310,13 +310,20 @@ typed in full always comes first, wherever it lives.
 | `^G` | closes the popup for the current line (`⇥` reopens it) |
 | `^R` | switches the filter between plain text and regex. The frame's title shows `[regex]` while it is on, and the key goes back to the shell's reverse history search whenever the popup isn't up. Under PowerShell, a profile that binds `^R` after the import takes it back — see § 3 |
 
-Four things worth knowing, most of what makes this comfortable:
+Five things worth knowing, most of what makes this comfortable:
 
 - **`⏎` completes, then runs — in the same keystroke.** `winget li ⏎` runs `winget list`:
   that's `⇥` you no longer have to type, and it holds at every level — verb, sub-verb,
   option, package name. Pressing `⏎` means "go", and the line goes: completed if a
   candidate was designated, as typed otherwise. `^G` closes the popup for the current line
   if you want to run exactly what you typed.
+- **When nothing starts with your word, the names that contain it are listed.** `brew
+  install player` has no name to complete, so the popup shows the 28 that contain "player",
+  with `–/28` in the corner and `contains "player"` at the bottom. None of them is chosen:
+  `⏎` runs the line exactly as typed and `⇥` goes to the shell, because a typing mistake must
+  not install a stranger. `↓` enters the list; `⇥` and `⏎` then take the current name. As
+  soon as one name starts with the word, only those are listed: `google-chrome` does not show
+  up for `chrome`, which six Homebrew names start with. `^R` finds it.
 - **Pasting is not typing.** Pasted text doesn't open the popup, and `⏎` runs it exactly as
   pasted. The next key that changes the line brings the popup back, and so does `⇥`. Where
   the terminal doesn't mark pastes, and always under PowerShell, a paste is recognized by

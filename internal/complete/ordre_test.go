@@ -49,7 +49,7 @@ func TestLesDepotsPassentAvantLAUR(t *testing.T) {
 	}
 
 	// En regex aussi, un nom tapé en entier passe premier.
-	res := completeWith("yay -S yay", yay, func(pm.Recherche) *pm.Catalog { return cat }, true, false)
+	res := completeWith("yay -S yay", yay, func(pm.Recherche) *pm.Catalog { return cat }, mode{regex: true})
 	if !slices.Equal(strings.Fields(noms(res.Items)), []string{"yay", "yayc", "yay-bin"}) {
 		t.Errorf("regex : %s", noms(res.Items))
 	}

@@ -16,6 +16,13 @@ shouts less, and it stays readable in terminals that only speak 16 colors.
 
 ### Added
 
+- **When no name starts with the word, the popup lists the names that contain it.** `brew
+  install player` said that nothing starts with "player" while 28 packages contain it; it now
+  shows them, with `contains "player"` in the bottom border. **None is chosen until `↓` enters
+  the list**: `⏎` runs the line exactly as typed and `⇥` goes back to the shell, under zsh and
+  under PowerShell. As soon as one name starts with the word, nothing changes. In a shell
+  that is still running the plugin of the previous version, the popup answers as before.
+  (#220)
 - **The current row says what the package is.** Its description takes the empty space to the
   right of the name, in the popup and in the full-screen picker, and gives way first: the
   name, the version and the size of the frame do not change. Homebrew descriptions come from
@@ -85,9 +92,9 @@ shouts less, and it stays readable in terminals that only speak 16 colors.
   cask): it used to turn gray or teal on the very line where the type decides what ⇥
   inserts.
 - **Empty frames say what was searched, and how to get out.**
-  - `no matches` is now `nothing starts with "zzqxw"`, with `^R search anywhere` in the
-    bottom border, since the regex mode matches anywhere in the name. In regex mode, the
-    message is `nothing matches "…"`, with `^R search from the start`.
+  - `no matches` is now `nothing starts with "--zz"` for a verb or an option, and `no name
+    contains "zzqxw"` for a package. In regex mode, the message is `nothing matches "…"`,
+    with `^R search from the start`.
   - A regex that doesn't compile says `invalid pattern: "fire("`. It used to claim there
     were no matches.
   - The catalog-too-big invitation reads `16,449 packages — start typing`, with the
@@ -101,6 +108,12 @@ shouts less, and it stays readable in terminals that only speak 16 colors.
 
 ### Fixed
 
+- **zsh: `⏎` and `⇥` no longer take the candidate of the previous word.** When the terminal
+  was late once to say where its cursor was, the popup kept describing the line without its
+  last letter, and `⏎` ran that candidate: `brew install play` could start `brew install
+  plan9port`. The line is now looked up again first. (#220)
+- **PowerShell: `⏎` reads the popup after it has caught up with the line**, not before: typed
+  fast after a space, a verb could run without being completed. (#220)
 - **Paged view: one line per row, whatever its width.** The current row carried the width of
   the popup, so past 56 columns it wrapped and pushed the rows below at each move. The widest
   column now shrinks to fit the terminal, the headers sit above their cells, and French says
