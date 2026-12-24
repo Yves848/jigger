@@ -168,6 +168,12 @@ has been chosen yet, so the line goes as typed. `brew uninstall ␣⏎` (␣: th
 to remove the first installed package in alphabetical order; `brew upgrade ␣⏎` upgraded
 that one package only. `↓` then `⏎`, or `⇥`, still pick the current candidate.
 
+**Pasting is not typing**: pasted text doesn't open the popup, neither while it arrives nor
+once it is there, and `⏎` runs it exactly as pasted. The next key that changes the line
+brings the popup back, and so does `⇥`. In a terminal that doesn't mark pastes, and always
+under PowerShell, jigger recognizes one by its speed: a paste of a few characters can still
+pass for typing.
+
 As long as the popup doesn't hold the keyboard, `↑` and `↓` remain the **shell's
 history** — whether the popup is open or not: opening a candidate list doesn't cost
 access to the previous command. What they'll do is shown in the frame — footer

@@ -67,9 +67,13 @@ shouts less, and it stays readable in terminals that only speak 16 colors.
   read `/x` while the binary wrote to the default location. The plugin now exports every
   setting the binary reads (`JIGGER_PAGER`, `JIGGER_CACHE_DIR`, `JIGGER_THEME`, the cache
   lifetimes…) when you have set it. The list comes from the binary's own declarations,
-  through `jigger config --export`, so the next setting is covered too. For the settings
-  read on both sides (`JIGGER_CACHE_DIR`, `JIGGER_LANG`, `JIGGER_LIVE`), what you set in the
-  shell also wins over the configuration file, as documented.
+  through `jigger config --export`, so the next setting is covered too.
+- **zsh: what you set in the shell wins over the configuration file, `export` or not.** With
+  `rows = 5` in the file, `JIGGER_ROWS=12` before the `source` was overwritten: the binary
+  dictates the file's values and could not see a variable that isn't exported, so it took
+  it for unset. The documented order (environment, then file, then defaults) now holds for
+  every setting. The plugin also remembers which defaults it set itself, so re-sourcing
+  `~/.zshrc` after writing the file still picks the file up.
 - **16-color terminals** (`TERM=xterm` over SSH, `screen`, the Linux console). Footer
   keys were cyan on cyan, which made them invisible in Catppuccin, and the current line at
   rest was unreadable. Formulas turned bright red. The palette now picks its 16-color
@@ -85,6 +89,15 @@ shouts less, and it stays readable in terminals that only speak 16 colors.
   now goes as typed. `↓` then `⏎`, or `⇥`, still pick the current candidate. `render`
   says so in a new `enter=` metadata field, which both plugins read. An older binary
   doesn't emit it, and the plugins keep the previous behavior.
+- **Pasting no longer opens the popup**, in zsh and in PowerShell, neither while the text
+  arrives nor once it is there. `⏎` also ran something else than what was pasted: a pasted
+  `brew uninst` became `brew uninstall`. The line now goes as pasted; the next key that
+  changes it brings the popup back, and so does `⇥`. zsh relies on bracketed paste. Where
+  the terminal doesn't mark pastes, and always under PowerShell, a burst of characters
+  counts as one, so a paste of a few characters can still pass for typing.
+- **zsh: an `R` typed or pasted at the wrong moment no longer loses characters.** While
+  asking the terminal where the cursor is, the plugin stopped reading at the first `R`,
+  the letter that ends the answer, and dropped what it had read.
 - **The zsh plugin loads under `setopt nounset`.** A bare `$JIGGER_CACHE_DIR` aborted the
   `source`: one error line, and no popup, no keys, nothing installed. Three more bare
   references (`NO_COLOR`, `COLORTERM`, `TERM`) only showed while typing, as an error

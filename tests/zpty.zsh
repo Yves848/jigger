@@ -10,6 +10,7 @@
 #   ./tests/zpty.zsh 'brew inst' --visible → texte visible (séquences ANSI retirées)
 #
 # Lancer la suite d'assertions : ./tests/zpty.zsh --suite
+# Seulement les cas du collage :   ./tests/zpty.zsh --collage
 
 emulate -L zsh
 setopt err_return extendedglob
@@ -143,7 +144,16 @@ _drain() {
   local chunk all=''
   while zpty -r -t z chunk 2>/dev/null; do
     all+=$chunk
-    [[ $chunk == *$'\e[6n'* ]] && zpty -w -n z $'\e['$_jigger_test_row';1R'
+    if [[ $chunk == *$'\e[6n'* ]]; then
+      # Un texte à glisser juste avant la réponse, comme s'il arrivait pendant la question
+      # (cf. suite_collage). Un fichier, parce que _drain tourne dans une substitution de
+      # commande : une variable remise à vide ici ne le serait pas chez l'appelant.
+      if [[ -s ${_jigger_test_glisse:-} ]]; then
+        zpty -w -n z "$(<$_jigger_test_glisse)"
+        : > $_jigger_test_glisse
+      fi
+      zpty -w -n z $'\e['$_jigger_test_row';1R'
+    fi
     # Le greffon a poussé l'écran pour faire la place au cadre (cf. _jigger_room). Dans un
     # vrai terminal, tout monte d'autant et la ligne du curseur diminue : le harnais doit
     # le simuler, sans quoi il répondrait éternellement la même ligne et le greffon
@@ -191,6 +201,46 @@ jigger_type() {
   print -r -- $out
 }
 
+# jigger_etapes joue une suite d'étapes dans une même session, et rend le flux de chacune,
+# séparé par « §<n>§ » — ce qui permet de juger l'écran APRÈS une étape sans y mêler la
+# précédente. Le premier argument est un rc ('' : celui par défaut), les autres :
+#
+#   T:<texte>  tapé, caractère par caractère, comme jigger_type ;
+#   C:<texte>  collé, entre les balises du collage (ESC[200~ … ESC[201~) que zsh demande ;
+#   N:<texte>  collé nu, d'une seule écriture : un terminal qui ne pose pas ces balises.
+jigger_etapes() {
+  local rc=$1 etape texte out='' ; shift
+  local -a envois
+  local -i n=0 i j
+  if [[ -z $rc ]]; then
+    rc=${TMPDIR:-/tmp}/jigger-zpty-rc.zsh
+    _jigger_rc $rc
+  fi
+  _jigger_test_row=$JIGGER_TEST_ROW
+  zpty -b z zsh -f -i
+  sleep 0.6; _drain >/dev/null
+  zpty -w z "source $rc"
+  sleep 0.6; _drain >/dev/null
+  for etape; do
+    (( n += 1 ))
+    out+="§$n§"
+    texte=${etape#?:}
+    case $etape in
+      (T:*) envois=( "${(@s::)texte}" ) ;;
+      (C:*) envois=( $'\e[200~'$texte$'\e[201~' ) ;;
+      (N:*) envois=( "$texte" ) ;;
+    esac
+    for (( i = 1; i <= $#envois; i++ )); do
+      zpty -w -n z "$envois[i]"
+      for (( j = 0; j < 12; j++ )); do out+=$(_drain); sleep 0.02; done
+    done
+    # Un popup de trop arriverait en retard : on lui laisse le temps de se montrer.
+    for (( j = 0; j < 20; j++ )); do out+=$(_drain); sleep 0.02; done
+  done
+  zpty -d z 2>/dev/null
+  print -r -- $out
+}
+
 # _jigger_un_installeur dit si la façade a, sur cette machine, un gestionnaire qui sait
 # installer : brew, ou yay — pacman seul ne fait que lire (ADR-0007), et sa façade n'a pas
 # de verbe « install ». Même détection que le binaire (brew.Path, pacman.Path : chemins
@@ -233,6 +283,60 @@ check() {
       print -r -- "  FAIL $label — « $needle » présent alors qu'il devait avoir disparu"
     fi
   fi
+}
+
+# Un collage n'est pas une frappe : le popup ne s'ouvre ni pendant, ni après (#208).
+suite_collage() {
+  local out sorte nom rc_magic=${TMPDIR:-/tmp}/jigger-zpty-magic.zsh
+
+  for sorte in C N; do
+    [[ $sorte == C ]] && nom='collage balisé' || nom='collage nu'
+
+    print -r -- "→ $nom : le popup ne s'ouvre ni pendant ni après"
+    out=$(visible "$(jigger_etapes '' $sorte:'brew install git' T:$'\n')")
+    check "$nom : aucun cadre"            "$out" '╭─' non
+    check "$nom : la ligne est entière"   "$out" 'CMD:[install git]'
+
+    # « brew uninst » a un candidat évident : ⏎ le poserait si le popup était là. Un texte
+    # collé part tel qu'il a été collé.
+    out=$(visible "$(jigger_etapes '' $sorte:'brew uninst' T:$'\n')")
+    check "$nom : ⏎ ne complète pas"      "$out" 'CMD:[uninst]'
+
+    print -r -- "→ $nom : la frappe suivante rouvre le popup, ⇥ aussi"
+    out=$(visible "$(jigger_etapes '' $sorte:'brew unins' T:'t')")
+    check "$nom : rien avant la frappe"   "${out%%§2§*}" '╭─' non
+    check "$nom : le cadre à la frappe"   "${out##*§2§}" '╭─ brew'
+    out=$(visible "$(jigger_etapes '' $sorte:'brew uninst' T:$'\t' T:$'\t\n')")
+    check "$nom : ⇥ ouvre le cadre"       "${${out##*§2§}%%§3§*}" '╭─ brew'
+    check "$nom : ⇥ insère ensuite"       "$out" 'CMD:[uninstall]'
+
+    print -r -- "→ $nom : popup déjà ouvert, il se ferme"
+    out=$(jigger_etapes '' T:'brew ' $sorte:'install git' T:$'\n')
+    check "$nom : le cadre était là"      "${out%%§2§*}" '╭─'
+    check "$nom : il est effacé"          "${${out##*§2§}%%§3§*}" $'\n\e[J\e8'
+    check "$nom : et pas redessiné"       "${out##*§2§}" '╭─' non
+    check "$nom : la ligne est entière"   "$out" 'CMD:[install git]'
+  done
+
+  print -r -- "→ collage balisé, repris par bracketed-paste-magic (oh-my-zsh)"
+  # Chargé APRÈS le greffon : qui reprend le widget après nous ne doit rien défaire.
+  _jigger_rc $rc_magic
+  print -r -- 'autoload -Uz bracketed-paste-magic; zle -N bracketed-paste bracketed-paste-magic' >> $rc_magic
+  out=$(visible "$(jigger_etapes $rc_magic C:'brew install git' T:$'\n')")
+  check "magic : aucun cadre"             "$out" '╭─' non
+  check "magic : la ligne est entière"    "$out" 'CMD:[install git]'
+  rm -f $rc_magic
+
+  print -r -- "→ un collage arrivé pendant l'interrogation du curseur n'y perd rien"
+  # Le greffon lit la réponse du terminal sur le même canal que les touches. Un « R » — la
+  # lettre qui finit cette réponse — dans le texte collé la faisait croire arrivée, et tout
+  # ce qui était lu jusque-là disparaissait. Le harnais glisse donc le texte juste avant la
+  # réponse, une seule fois.
+  typeset -g _jigger_test_glisse=${TMPDIR:-/tmp}/jigger-zpty-glisse
+  print -rn -- ' install Ruby' > $_jigger_test_glisse
+  out=$(visible "$(jigger_etapes '' T:'brew' T:$'\n')")
+  rm -f $_jigger_test_glisse; _jigger_test_glisse=''
+  check "rien n'est perdu"                "$out" 'CMD:[install Ruby]'
 }
 
 # Les sous-commandes brew sont une liste figée dans le code : « brew u » donne toujours
@@ -349,6 +453,42 @@ RC
   check "terminal muet : les processus fils n'en héritent pas" "$out" '[LIVE=0]' non
   check "terminal muet : recharger rallume le popup" "$out" 'apres=1'
   rm -f $reglages_zsh
+
+  print -r -- "→ un réglage posé sans export l'emporte sur le fichier de configuration (#206)"
+  local fic=${TMPDIR:-/tmp}/jigger-zpty-config prec_zsh=${TMPDIR:-/tmp}/jigger-zpty-precedence.zsh
+  local -a purge=(env)
+  local nom
+  for nom in $($bin config --list | awk '{print $1}'); do purge+=(-u $nom); done
+  purge+=(PATH=$root:$PATH JIGGER_CONFIG=$fic)
+  cat > $prec_zsh <<RC
+charger() { source $root/shell/jigger.plugin.zsh }
+vus() { print -r -- "[ROWS=\$JIGGER_ROWS][KEY=\$JIGGER_KEY][BIN=\$JIGGER_BIN][SUDO=\$JIGGER_SUDO]" }
+RC
+  print -r -- $'rows = 5\nkey = "^ "\nsudo = 0\nbin = '$bin > $fic
+  out=$($purge zsh -f -c "source $prec_zsh; charger; vus" 2>/dev/null)
+  check "rien de posé : le fichier vaut"      "$out" "[ROWS=5][KEY=^ ][BIN=$bin][SUDO=0]"
+  out=$($purge zsh -f -c "source $prec_zsh; JIGGER_ROWS=12; JIGGER_KEY='^X^F'; JIGGER_BIN=jigger
+    JIGGER_SUDO=1; charger; vus" 2>/dev/null)
+  check "tout de posé : le shell l'emporte"   "$out" '[ROWS=12][KEY=^X^F][BIN=jigger][SUDO=1]'
+
+  # Le fichier écrit après un premier chargement : les défauts posés par ce chargement-là ne
+  # sont le choix de personne, et ne doivent pas l'emporter sur lui.
+  rm -f $fic
+  out=$($purge zsh -f -c "source $prec_zsh; charger; vus
+    print -r -- \$'rows = 5\nkey = \"^ \"\nsudo = 0\nbin = $bin' > $fic; charger; vus" 2>/dev/null)
+  check "sans fichier : les défauts"          "$out" '[ROWS=8][KEY=^I][BIN=jigger][SUDO=1]'
+  check "fichier écrit, puis rechargé : il vaut" "$out" "[ROWS=5][KEY=^ ][BIN=$bin][SUDO=0]"
+
+  # La garde du prochain réglage : tout réglage déclaré auquel le greffon donne un défaut
+  # doit être retenu comme tel. La liste vient du binaire, pas d'ici.
+  rm -f $fic
+  out=$($purge zsh -f -c "source $prec_zsh; charger; print releve
+    for v in \$(jigger config --list | awk '{print \$1}'); do
+      (( \${(P)+v} && ! \${+_jigger_poses[\$v]} )) && print -r -- \"oublié:\$v\"
+    done; print \"retenus=\${#_jigger_poses}\"" 2>/dev/null)
+  check "chaque défaut du greffon est retenu" "$out" 'oublié:' non
+  check "  et le relevé a bien eu lieu"       "$out" 'retenus=10'
+  rm -f $fic $prec_zsh
 
   print -r -- "→ le popup s'affiche même quand le prompt est en bas de l'écran"
   # Le cas ordinaire d'un terminal en usage : il n'y a rien sous le prompt. Tant que le
@@ -676,6 +816,11 @@ FINCAS
     print -r -- "  skip zsh-autosuggestions absent — cas « suggestion périmée » non joué"
   fi
 
+  suite_collage
+  bilan
+}
+
+bilan() {
   if (( failed )); then
     print -r -- ""
     print -r -- "$failed assertion(s) en échec"
@@ -687,7 +832,8 @@ FINCAS
 
 case ${1:-} in
   (--suite) suite ;;
-  ('')      print -u2 "usage: $0 <touches> [--visible] | --suite"; return 2 ;;
+  (--collage) suite_collage; bilan ;;
+  ('')      print -u2 "usage: $0 <touches> [--visible] | --suite | --collage"; return 2 ;;
   (*)
     local out=$(jigger_type "$1")
     if [[ ${2:-} == --visible ]]; then visible "$out"; else print -r -- "$out"; fi

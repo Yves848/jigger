@@ -7,7 +7,7 @@
 #     s'affiche sous le prompt et suit la frappe, sans rien demander. ↓ (ou ^N) fait
 #     entrer dans la liste, ↑ (ou ^P) en ressort et rend l'historique, ⇥ insère le
 #     candidat courant, ⏎ le pose et exécute la ligne dans la même frappe, ^G ferme le
-#     popup pour la ligne en cours.
+#     popup pour la ligne en cours. Un texte collé ne l'ouvre pas ; la frappe suivante, si.
 #   • Tab classique — quand le popup vivant est éteint (JIGGER_LIVE=0), ⇥ ouvre le
 #     sélecteur interactif plein écran (`jigger pick`, avec son filtre en sous-chaîne).
 #
@@ -22,17 +22,10 @@
 #   source /chemin/vers/jigger.plugin.zsh   # dans ~/.zshrc
 # (le binaire `jigger` doit être dans le PATH.)
 
-# Touche du sélecteur classique / d'insertion (par défaut Tab). Surcharge possible avant
-# le source :  JIGGER_KEY='^ '   # Ctrl-Espace
-: "${JIGGER_KEY:=^I}"
-# Le binaire à employer. Déclaré ici, avant tout appel : le reste du greffon s'en sert,
-# y compris la vérification de version.
-: "${JIGGER_BIN:=jigger}"
-
 # Les réglages du fichier de configuration, dictés par le binaire (ADR-0003). Une seule
 # implémentation de la préséance existe, et elle est en Go : le greffon ne lit pas le
 # fichier, il demande. L'export n'émet que ce que le fichier a fixé — jamais un défaut,
-# jamais ce qui vient déjà de l'environnement, qui garde le dernier mot.
+# jamais ce qui est déjà posé, exporté ou non, qui garde le dernier mot (#206).
 #
 # Il transmet aussi au binaire les réglages que lui lit — JIGGER_PAGER, JIGGER_CACHE_DIR,
 # JIGGER_THEME, les durées de cache… — quand ils sont posés sans `export` avant le source,
@@ -44,8 +37,8 @@
 #
 # Au rechargement (`source ~/.zshrc`), les valeurs que le greffon avait posées lui-même
 # sont d'abord retirées : rien ne les distinguerait sinon d'un choix de l'utilisateur, et
-# un défaut exporté l'emporterait pour de bon sur le fichier. Seuls les réglages lus des
-# deux côtés sont concernés ; une valeur changée depuis n'est pas la nôtre, on la garde.
+# un défaut l'emporterait sur le fichier écrit entre-temps. Une valeur changée depuis n'est
+# pas la nôtre, on la garde.
 typeset -gA _jigger_poses
 () {
   local nom
@@ -54,22 +47,35 @@ typeset -gA _jigger_poses
   done
   _jigger_poses=()
 }
-eval "$(command "$JIGGER_BIN" config --export 2>/dev/null)"
 
+# _jigger_defaut <nom> <valeur> pose un défaut et le retient. Tout réglage déclaré côté
+# binaire (internal/config/reglages.go) passe par elle, jamais par « : ${X:=…} ».
+_jigger_defaut() {
+  [[ -n ${(P)1-} ]] && return 0
+  typeset -g "$1=$2"
+  _jigger_poses[$1]=$2
+}
+
+# Le nom du binaire est donné ici sans être posé : le fichier a le droit de le fixer (bin).
+eval "$(command "${JIGGER_BIN:-jigger}" config --export 2>/dev/null)"
+
+# Le binaire à employer. Posé avant tout autre appel : le reste du greffon s'en sert, y
+# compris la vérification de version.
+_jigger_defaut JIGGER_BIN jigger
+# Touche du sélecteur classique / d'insertion (par défaut Tab). Surcharge possible avant
+# le source :  JIGGER_KEY='^ '   # Ctrl-Espace
+_jigger_defaut JIGGER_KEY '^I'
 # Popup vivant. JIGGER_LIVE=0 revient au comportement « Tab seulement » — utile pour
 # isoler un conflit avec un autre plugin de ligne d'édition.
-if [[ -z ${JIGGER_LIVE-} ]]; then
-  JIGGER_LIVE=1
-  _jigger_poses[JIGGER_LIVE]=1
-fi
+_jigger_defaut JIGGER_LIVE 1
 # Candidats affichés dans le popup vivant.
-: "${JIGGER_ROWS:=8}"
+_jigger_defaut JIGGER_ROWS 8
 # En dessous de cette largeur de terminal, le cadre n'a plus de sens : on n'affiche rien.
-: "${JIGGER_MIN_COLUMNS:=30}"
+_jigger_defaut JIGGER_MIN_COLUMNS 30
 # Poser « sudo » en tête d'une opération pacman qui exige root, au moment de l'exécuter.
 # JIGGER_SUDO=0 le désarme — pour une règle sudoers sans mot de passe, un alias maison,
 # ou une machine où l'on est déjà root (cf. _jigger_besoin_sudo).
-: "${JIGGER_SUDO:=1}"
+_jigger_defaut JIGGER_SUDO 1
 
 # La langue des messages du greffon. Même ordre que le binaire : JIGGER_LANG, puis les
 # variables POSIX, puis l'anglais.
@@ -249,6 +255,10 @@ typeset -g _jigger_shown=0      # un cadre est-il actuellement à l'écran ?
 typeset -g _jigger_row_value='' # ligne écran du curseur (réponse au DSR)
 typeset -gi _jigger_dsr_misses=0 # DSR restés sans réponse d'affilée
 typeset -gi _jigger_focused=0   # le popup a-t-il le clavier ? (cf. _jigger_step)
+typeset -gi _jigger_colle=0     # la ligne vient d'un collage : le popup se tait (#208)
+typeset -gi _jigger_rafale=0    # un collage sans balises est en train d'arriver
+typeset -gF _jigger_rafale_fin=0 # quand le dernier s'est achevé
+typeset -g _jigger_vue=''       # la ligne entière au redessin précédent
 typeset -g _jigger_up_widget='' _jigger_down_widget='' # ce que les flèches faisaient
 typeset -g _jigger_accept_widget=''                    # ce que ⏎ faisait
 
@@ -273,15 +283,14 @@ typeset -g _jigger_accept_widget=''                    # ce que ⏎ faisait
 _jigger_cache_dir() {
   [[ -n ${JIGGER_CACHE_DIR-} ]] && return
   if [[ $OSTYPE == darwin* ]]; then
-    typeset -g JIGGER_CACHE_DIR="$HOME/Library/Caches/jigger"
+    _jigger_defaut JIGGER_CACHE_DIR "$HOME/Library/Caches/jigger"
   else
-    typeset -g JIGGER_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/jigger"
+    _jigger_defaut JIGGER_CACHE_DIR "${XDG_CACHE_HOME:-$HOME/.cache}/jigger"
   fi
-  _jigger_poses[JIGGER_CACHE_DIR]=$JIGGER_CACHE_DIR
 }
 _jigger_cache_dir
 
-: "${JIGGER_COMMANDS:=brew pacman yay ssh scp sftp}"
+_jigger_defaut JIGGER_COMMANDS 'brew pacman yay ssh scp sftp'
 typeset -ga _jigger_commands=( ${=JIGGER_COMMANDS//,/ } )
 
 # Les gestionnaires apportés par un PLUGIN ne peuvent pas figurer dans le défaut : ils
@@ -389,9 +398,11 @@ _jigger_row() {
   _jigger_row_value=''
   local reply='' c
   print -n $'\e[6n' >/dev/tty
+  # La fin se reconnaît à la réponse entière, pas à son seul « R » : un R tapé ou collé
+  # pendant l'attente arrêtait la lecture trop tôt, et tout ce qui était lu se perdait.
   while read -r -t 0.15 -k 1 c 2>/dev/null; do
     reply+=$c
-    [[ $c == 'R' ]] && break
+    [[ $c == 'R' && $reply == *$'\e['[0-9]##';'[0-9]##'R' ]] && break
   done
   if [[ $reply == (#b)(*)$'\e['([0-9]##)';'[0-9]##'R' ]]; then
     [[ -n $match[1] ]] && zle -U -- "$match[1]"   # frappes arrivées entre-temps
@@ -399,6 +410,7 @@ _jigger_row() {
     _jigger_dsr_misses=0
     return 0
   fi
+  [[ -n $reply ]] && zle -U -- "$reply"   # pas de réponse : ce ne sont que des frappes
   # Un terminal qui ne répond pas coûterait le délai d'attente à chaque frappe : au bout
   # de deux essais, on éteint le popup vivant pour la session (⇥ reste disponible).
   (( _jigger_dsr_misses += 1 ))
@@ -457,10 +469,59 @@ _jigger_erase() {
   _jigger_shown=0
 }
 
+# _jigger_collage rend 0 si la ligne vient d'un collage, et que le popup doit donc se
+# taire. Coller, c'est poser un texte déjà écrit : il n'y a rien à compléter, et ⏎ ne doit
+# rien y changer (#208). Le silence dure tant que la ligne reste telle que collée ; la
+# première modification à la main rend le popup, et ⇥ aussi (cf. _jigger_widget).
+#
+# Deux sortes de collage :
+#
+#   • balisé — le cas ordinaire : le terminal encadre le texte et zsh le pose d'un coup par
+#     le widget `bracketed-paste`. On lit son NOM dans $LASTWIDGET plutôt que d'envelopper
+#     le widget : oh-my-zsh et d'autres le remplacent, parfois après nous, mais gardent ce
+#     nom.
+#   • nu — le terminal ne balise pas, et le texte arrive comme une frappe très rapide. On
+#     le reconnaît à ce qui attend déjà derrière le caractère qu'on vient d'insérer. Six
+#     octets, et non un seul : à un ou deux caractères d'avance, c'est quelqu'un qui tape
+#     plus vite que le popup ne se dessine. Un collage plus court que cela passe donc pour
+#     une frappe.
+_jigger_collage() {
+  local avant=$_jigger_vue
+  local -i attente=$(( PENDING + KEYS_QUEUED_COUNT ))
+  _jigger_vue=$BUFFER
+
+  if (( ! _jigger_rafale )); then
+    [[ $BUFFER == "$avant" ]] && return $(( ! _jigger_colle ))
+    if [[ ${LASTWIDGET-} != bracketed-paste ]]; then
+      # Un long collage nu arrive en plusieurs morceaux : ce qui suit la fin du précédent
+      # de trop près pour une main en est la suite.
+      if [[ ${LASTWIDGET-} == *self-insert* ]] && (( ${#BUFFER} > ${#avant} )) &&
+         (( attente >= 6 || EPOCHREALTIME - _jigger_rafale_fin < 0.03 )); then
+        _jigger_rafale=1
+      else
+        _jigger_colle=0
+        return 1
+      fi
+    fi
+  fi
+  if (( _jigger_rafale && attente == 0 )); then
+    _jigger_rafale=0
+    _jigger_rafale_fin=$EPOCHREALTIME
+  fi
+
+  # Ce que le popup savait d'avant le collage ne vaut plus pour cette ligne.
+  _jigger_colle=1
+  _jigger_focused=0
+  _jigger_count=0
+  _jigger_frame=''
+  _jigger_key=''
+  return 0
+}
+
 # Popup effectivement à l'écran ?
 _jigger_active() {
   (( JIGGER_LIVE )) || return 1
-  (( _jigger_dismissed )) && return 1
+  (( _jigger_dismissed || _jigger_colle )) && return 1
   _jigger_is_watched || return 1
   (( _jigger_count > 0 ))
 }
@@ -471,6 +532,12 @@ _jigger_active() {
 # rendu.
 _jigger_redisplay() {
   (( JIGGER_LIVE )) || return
+  # En premier : cette fonction suit la ligne d'un redessin à l'autre, même quand elle
+  # n'est pas celle d'un gestionnaire.
+  if _jigger_collage; then
+    _jigger_erase
+    return
+  fi
   if (( _jigger_dismissed )) || ! _jigger_is_watched || (( COLUMNS < JIGGER_MIN_COLUMNS )); then
     _jigger_erase
     return
@@ -548,7 +615,7 @@ _jigger_up()   { _jigger_step -1 || zle ${_jigger_up_widget:-.up-line-or-history
 _jigger_toggle_regex() {
   # Le bon critère est « le popup vaut pour cette ligne », pas « il y a des candidats » :
   # c'est justement quand la liste est vide qu'on veut changer de mode.
-  if (( JIGGER_LIVE )) && (( ! _jigger_dismissed )) && _jigger_is_watched; then
+  if (( JIGGER_LIVE )) && (( ! _jigger_dismissed && ! _jigger_colle )) && _jigger_is_watched; then
     _jigger_regex=$(( ! _jigger_regex ))
     _jigger_sel=0
     zle -R
@@ -659,9 +726,11 @@ _jigger_widget() {
   fi
 
   if (( JIGGER_LIVE )); then
-    # Popup fermé par ^G : ⇥ le rouvre.
-    if (( _jigger_dismissed )); then
+    # Popup fermé par ^G, ou tu par un collage : ⇥ le rouvre. Pas une tabulation prise
+    # DANS un collage, en revanche : personne ne l'a frappée.
+    if (( _jigger_dismissed || (_jigger_colle && ! _jigger_rafale) )); then
       _jigger_dismissed=0
+      _jigger_colle=0
       _jigger_key=''
       return
     fi
@@ -717,6 +786,9 @@ _jigger_line_init() {
   _jigger_selline=''
   _jigger_focused=0
   _jigger_dismissed=0
+  _jigger_colle=0
+  _jigger_rafale=0
+  _jigger_vue=''
   _jigger_count=0
   _jigger_frame=''
   _jigger_key=''
@@ -781,9 +853,9 @@ fi
 # La détection est donc ici, hors du bloc oh-my-posh : le catalogue doit être à jour même
 # sans JIGGER_PROMPT (c'est le pendant du `warm --installed` du module PowerShell).
 
-: "${JIGGER_PROMPT:=0}"
+_jigger_defaut JIGGER_PROMPT 0
 # Âge du cache (secondes) au-delà duquel on relance un rafraîchissement détaché.
-: "${JIGGER_PROMPT_TTL:=1800}"
+_jigger_defaut JIGGER_PROMPT_TTL 1800
 # Le TTL seul laisserait le compteur mentir une demi-heure après un `brew upgrade`. On
 # repère donc les commandes brew qui changent l'état, et on rafraîchit dans la foulée —
 # en avant-plan, pour que le prompt qui suit immédiatement l'upgrade soit déjà juste.
@@ -793,7 +865,7 @@ fi
 # prompt suivant.
 : "${JIGGER_PROMPT_SYNC:=1}"
 
-zmodload -i zsh/datetime          # $EPOCHSECONDS, pour ne pas forker `date`
+zmodload -i zsh/datetime          # $EPOCHSECONDS et $EPOCHREALTIME, sans forker `date`
 autoload -Uz add-zsh-hook
 
 typeset -gi _jigger_prompt_dirty=0    # le compteur du prompt est connu faux

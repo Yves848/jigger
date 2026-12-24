@@ -24,11 +24,15 @@ const (
 //
 // Trois cas, selon qui lit le réglage :
 //
-//   - Greffon : la valeur du fichier, s'il en fixe une ;
+//   - Greffon : la valeur du fichier, s'il en fixe une et que le shell n'a rien posé ;
 //   - Binaire : jamais de valeur — le binaire lit le fichier lui-même. Mais une variable
 //     posée dans le shell sans `export`, comme les guides le disent, ne l'atteindrait pas :
 //     sous zsh, on émet donc de quoi l'exporter si elle est posée (#204) ;
-//   - LesDeux : les deux. Ce que le shell a posé l'emporte sur le fichier (ADR-0003).
+//   - LesDeux : les deux.
+//
+// Ce que le shell a posé l'emporte toujours sur le fichier (ADR-0003). Le test se fait dans
+// le code émis, et non ici : ce processus ne voit que les variables exportées, et prendrait
+// un `JIGGER_ROWS=12` sans `export` pour une absence (#206).
 //
 // Dériver ces lignes de Declares, plutôt que de tenir une liste dans le greffon, couvre
 // d'office le prochain réglage et ceux que les gestionnaires déclarent. PowerShell n'en a
@@ -52,7 +56,8 @@ func Export(f *Fichier, sh Shell) string {
 			}
 		case r.Portee == Greffon:
 			if dicter {
-				fmt.Fprintf(&b, "export %s=%s\n", r.Env(), citerPosix(valeur))
+				fmt.Fprintf(&b, "if [ -z \"${%s-}\" ]; then export %s=%s; fi\n",
+					r.Env(), r.Env(), citerPosix(valeur))
 			}
 		default:
 			// ${X-} et `if` plutôt que $X et `&&` : ces lignes s'évaluent dans le shell de

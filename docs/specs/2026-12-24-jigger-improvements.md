@@ -1,6 +1,10 @@
 # Analyse de jigger et propositions d'amélioration
 
-24 décembre 2026 · issue #209 · état du code : `dfcd47c`
+24 décembre 2026 · issue #209 · état du code : `ba2a5ce`
+
+*Analyse menée sur `dfcd47c`. #208 (coller n'ouvre plus le popup) a été fusionné entre-temps :
+S-3 a été remesurée et réécrite en conséquence. Le reste ne change pas, le binaire qui dessine
+le popup étant le même.*
 
 Ce document décrit l'état de jigger sur trois axes (fonctionnel, visuel, vitesse), puis
 propose des améliorations. **Il ne change rien au produit.** Chaque proposition se prend ou
@@ -24,7 +28,7 @@ devient sa propre issue.
 |---|---|---|---|
 | [S-1](#s-1--ne-charger-que-ce-que-la-ligne-demande) | Ne charger que ce que la ligne demande | vitesse | **accepter** |
 | [S-2](#s-2--chercher-dans-le-catalogue-trié-au-lieu-de-le-reconstruire) | Chercher dans le catalogue trié au lieu de le reconstruire | vitesse | **accepter** |
-| [S-3](#s-3--un-seul-rendu-pour-une-rafale-de-touches) | Un seul rendu pour une rafale de touches (zsh) | vitesse | **accepter** |
+| [S-3](#s-3--un-seul-rendu-pour-une-rafale-de-touches) | Un seul rendu pour une rafale de touches (zsh) | vitesse | après S-2, si le besoin reste |
 | [S-4](#s-4--couper-le-ramasse-miettes-pendant-un-rendu) | Couper le ramasse-miettes pendant un rendu | vitesse | seulement si S-2 est refusée |
 | [S-5](#s-5--jg-list-lit-homebrew-sur-le-disque) | `jg list` lit Homebrew sur le disque | vitesse | mesurer sur le Mac d'abord |
 | [F-1](#f-1--upgrade--ne-propose-que-ce-qui-est-en-retard) | `upgrade ⇥` ne propose que ce qui est en retard | amélioration | **accepter** |
@@ -90,8 +94,8 @@ Pour Homebrew, un chargement prend 16 à 17 ms, dont 9 à 10 pour réunir et ret
 casks, déjà triés sur le disque.
 
 Bout en bout, `brew install fire` prend 25 ms par touche et `yay -S fire` 71 ms, avec des
-pointes à 167 ms. Avec un binaire qui répond aussitôt, le même trajet prend 6 ms : **tout
-gain est à chercher dans le binaire, pas dans le greffon.**
+pointes à 167 ms ; après #208, 24 et 67 ms. Avec un binaire qui répond aussitôt, le même
+trajet prend 6 ms : **tout gain est à chercher dans le binaire, pas dans le greffon.**
 
 Le sélecteur plein écran n'est pas un problème : sur 147 198 noms, il s'ouvre en 18 ms et
 réagit en 14 ms.
@@ -139,36 +143,42 @@ réagit en 14 ms.
 
 ### S-3 — Un seul rendu pour une rafale de touches
 
-- **Besoin :** ne pas voir le terminal rejouer chaque lettre quand les touches arrivent plus
-  vite que les rendus : touche maintenue, `tmux send-keys`, collage sans « bracketed paste ».
+- **Besoin :** ne pas voir le popup rejouer chaque lettre quand on tape plus vite qu'il ne se
+  dessine.
+- **Ce que #208 a déjà réglé :** à partir de six touches en attente, le greffon reconnaît un
+  collage et ne dessine rien. Sous PowerShell, il reporte aussi le rendu quand une touche suit
+  déjà. **Reste zsh, pour une à cinq touches d'avance.**
 - **Opération visée :** le hook zsh `_jigger_redisplay` (`shell/jigger.plugin.zsh`), qui lance
   un rendu par touche même si d'autres attendent.
 - **Changement :** ne rien rendre tant que zsh annonce des touches en attente
   (`KEYS_QUEUED_COUNT`, `PENDING`).
-- **Gain mesuré sur un prototype :**
+- **Gain mesuré sur un prototype**, cinq touches envoyées d'un coup, trois essais :
 
-  | Rafale | Aujourd'hui | Prototype |
+  | Ligne affichée, puis suite | Aujourd'hui | Prototype |
   |---|---:|---:|
-  | `yay -S firefox`, 14 touches | 12 rendus, 947 à 1 159 ms | 1 rendu, 84 à 96 ms |
-  | `brew install fire`, 17 touches | 14 rendus, 375 à 401 ms | 1 rendu, 38 à 42 ms |
+  | `yay -S f`, puis `irefo` | 5 rendus, 337 à 372 ms | 1 rendu, 64 à 70 ms |
+  | `brew install f`, puis `irefo` | 5 rendus, 133 à 136 ms | 1 rendu, 26 à 28 ms |
 
-- **Comment le mesurer :** compter les rendus et le temps total de ces deux rafales dans un
-  pseudo-terminal.
+- **Comment le mesurer :** compter les rendus et le temps jusqu'au dernier affichage pour ces
+  deux lignes, dans un pseudo-terminal.
 - **Risque silencieux, constaté :** la version la plus simple, une ligne, est **dangereuse**.
   Quand ⏎ arrive dans la rafale, il se sert du candidat d'un rendu ancien :
 
   | Affiché, puis envoyé d'un bloc | Exécuté aujourd'hui | Exécuté avec la version simple |
   |---|---|---|
-  | `brew u`, puis `pgrade wget⏎` | `brew upgrade wget` | **`brew uninstall`** |
-  | `brew upgrade a`, puis `ctionlint⏎` | `brew upgrade actionlint` | **`brew upgrade a2ps`** |
+  | `brew u`, puis `p⏎` | `brew upgrade` | **`brew uninstall`** |
+  | `brew upgrade act`, puis `io⏎` | `brew upgrade actionlint` | **`brew upgrade actio`** |
 
   La suite zsh du dépôt reste pourtant verte avec cette version. Il faut donc recalculer le
-  candidat quand ⏎ ou ⇥ arrive sur une ligne qui n'a pas été rendue. Le prototype qui le fait
-  exécute les bonnes commandes et garde le gain ci-dessus. **Ces cas doivent entrer dans
-  `tests/zpty.zsh` avant le changement.**
-- **Limites :** zsh seulement ; l'équivalent PowerShell n'a pas été étudié. S-3 complète #174
-  (délai avant le popup) et #208 (collage) sans les remplacer.
-- **Dépend de :** rien.
+  candidat quand ⏎ ou ⇥ arrive sur une ligne qui n'a pas été rendue, comme #208 le fait déjà
+  sous PowerShell. Le prototype mesuré ci-dessus le fait et exécute les bonnes commandes.
+  **Ces cas doivent entrer dans `tests/zpty.zsh` avant le changement.**
+- **Avis :** attendre S-2. Une fois chaque rendu ramené à quelques millisecondes, il ne restera
+  presque rien à gagner ici, pour un risque réel. À prendre si S-2 est refusée.
+- **Constat voisin :** sur `yay`, des touches envoyées toutes les 30 ms s'accumulent derrière
+  les rendus et finissent par passer pour un collage : le popup se tait. À 60 ms, non. S-2
+  supprime la cause.
+- **Dépend de :** rien. Complète #174 (délai avant le popup) sans le remplacer.
 
 ### S-4 — Couper le ramasse-miettes pendant un rendu
 
@@ -423,7 +433,7 @@ Ce sont des erreurs à corriger, pas des propositions. Chacune a son issue.
 
 | Issue | Défaut | Gravité |
 |---|---|---|
-| #211 | ⏎ remplace un nom valide absent du catalogue par un autre paquet : `python` devient `python-argcomplete`, `gnome` devient `gnome-2048`. 54 alias ou anciens noms Homebrew et 44 groupes pacman sont touchés. | **haute, silencieuse** |
+| #211 | ⏎ remplace un nom valide absent du catalogue par un autre paquet : `python` devient `python-argcomplete`, `gnome` devient `gnome-2048`. 54 alias ou anciens noms Homebrew et 44 groupes pacman sont touchés. Depuis #208, une commande **collée** y échappe ; une commande tapée, non. | **haute, silencieuse** |
 | #212 | Vue paginée : la ligne courante passe sur deux lignes au-delà de 56 colonnes, les en-têtes sont décalés, « 1 cochées ». | moyenne |
 | #213 | Écran de configuration à 100 colonnes : pied coupé, colonnes collées. | faible |
 
@@ -435,7 +445,7 @@ Ces sujets sont ouverts ailleurs. Je ne les repropose pas ; voici où je les pla
 |---|---|
 | #192, un catalogue tronqué mais récent ne se répare jamais | à faire tôt : panne silencieuse |
 | #171 et #168, échecs de scoop et échecs de droits mal signalés | à faire tôt : panne silencieuse |
-| #174, délai avant le popup, et #208, collage | utiles avec ou sans S-3 |
+| #174, délai avant le popup | utile avec ou sans S-3 |
 | #173 et #175, écran de configuration | à traiter avec #213 |
 | A-12, trier les colonnes | après V-3, qui en fixe l'affichage |
 | A-16, autres gestionnaires | S-1 et S-2 d'abord : chaque catalogue ajouté ralentit `jg` |
