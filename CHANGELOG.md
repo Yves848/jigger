@@ -37,6 +37,13 @@ shouts less, and it stays readable in terminals that only speak 16 colors.
 
 ### Changed
 
+- **On Arch, `⇥` and `⏎` now take the repository package first.** Among the names that match
+  the typed word, those of the repositories come before those of the AUR: `yay -S fire` put
+  firefox 48th, behind forty variants, and puts it 3rd; ripgrep goes from 20th to 3rd for
+  `rip`. **The first candidate is not the same as before**, so neither is what `⇥` inserts
+  and what `⏎` runs. A name typed in full always comes first, AUR included. Lists of
+  installed packages stay alphabetical. The popup and the full-screen picker share the
+  order. (#219)
 - **`upgrade ⇥` lists what is outdated, as `old → new`**, instead of every installed
   package: `brew upgrade`, `winget upgrade`, `scoop update`, `yay -Qu` and `jg upgrade`. The
   names come from the check jigger already made for the prompt counter, now also made by

@@ -473,3 +473,29 @@ func TestSansFiltreGardeLaNavigationEtLeChoix(t *testing.T) {
 		t.Fatalf("choix = %v, attendu « relancer »", final.Chosen)
 	}
 }
+
+// Le sélecteur garde l'ordre qu'on lui donne, celui du popup vivant, et un nom tapé en
+// entier y passe premier comme dans le popup.
+func TestUnNomTapeEnEntierPassePremier(t *testing.T) {
+	m := New("yay -S", complete.Result{Items: []complete.Item{
+		{Name: "libyay", Badge: "R"}, {Name: "yayc", Badge: "R"}, {Name: "paru", Badge: "A"}, {Name: "yay", Badge: "A"}, {Name: "yay-bin", Badge: "A"},
+	}})
+	ordre := func(saisie string) string {
+		m.input.SetValue(saisie)
+		m.applyFilter()
+		var out []string
+		for _, it := range m.filtered {
+			out = append(out, it.Name)
+		}
+		return strings.Join(out, " ")
+	}
+	for saisie, want := range map[string]string{
+		"":    "libyay yayc paru yay yay-bin",
+		"ya":  "libyay yayc yay yay-bin",
+		"Yay": "yay libyay yayc yay-bin",
+	} {
+		if got := ordre(saisie); got != want {
+			t.Errorf("%q : %s, attendu %s", saisie, got, want)
+		}
+	}
+}

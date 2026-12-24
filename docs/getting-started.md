@@ -261,7 +261,7 @@ brew list --              list's own options
 pacman -S ripg            same idea, on Arch: the flag is the verb
 pacman -R rip             -R, -Rns… → installed packages only
 pacman -Q --              the options of -Q
-yay -S visual             repositories *and* the AUR, in a single list
+yay -S visual             repositories, then the AUR, in a single list
 winget install Git.       same idea, on Windows
 scoop uninstall 7z
 ```
@@ -295,6 +295,10 @@ installed — and ▣ an AUR one. ⇥ on the first row inserts
 `yay -S omarchy/visual-studio-code-bin`, **qualified**: that name is carried by a
 repository *and* the AUR, and an unqualified `yay -S` would stop to ask which one you
 meant.
+
+Repository packages come first, then the AUR, each in alphabetical order: `yay -S fire`
+starts with `firecracker` and `firefox`, not with the forty variants of the AUR. A name
+typed in full always comes first, wherever it lives.
 
 | Key | Effect |
 |---|---|
@@ -353,7 +357,7 @@ Then `(bird|fly)` keeps four.
 Same demonstration, over a far larger catalogue: by prefix, `fire` keeps the names that
 begin with it; `^R`, and names carrying `fire` in the middle join them — the list gets
 wider first, exactly as on macOS. `(bird|fly)` then narrows it to `firebird*` and
-`firefly*`, repositories and AUR mixed in one list.
+`firefly*`, repositories and AUR in one list.
 
 **Windows — `winget install fire`, then `^R`**
 

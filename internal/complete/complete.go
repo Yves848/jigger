@@ -241,6 +241,7 @@ func completeFacade(line string, dispo []pm.Manager, charger func(pm.Manager, pm
 	}
 
 	res.Executable, res.Catalogue = true, true
+	seulInstalles := true
 	for _, m := range dispo {
 		b, ok := m.(pm.Bindings)
 		if !ok {
@@ -251,6 +252,7 @@ func completeFacade(line string, dispo []pm.Manager, charger func(pm.Manager, pm
 			continue
 		}
 		v := vivier{filtre: filtre, seulInstalles: liaison.Pool == pm.PoolInstalles}
+		seulInstalles = seulInstalles && v.seulInstalles
 		v.reduire(m, res.Sub, tout)
 		cat := charger(m, v.recherche())
 		if cat == nil {
@@ -267,6 +269,7 @@ func completeFacade(line string, dispo []pm.Manager, charger func(pm.Manager, pm
 	sort.Slice(res.Items, func(i, j int) bool {
 		return pm.LessFold(res.Items[i].Name, res.Items[j].Name)
 	})
+	res.Items = ranger(res.Items, word, seulInstalles)
 	return res
 }
 
@@ -384,7 +387,7 @@ func completeWith(line string, m pm.Manager, charger func(pm.Recherche) *pm.Cata
 		v.reduire(m, sub, tout)
 		cat := charger(v.recherche())
 		res.cat = cat
-		res.Items, res.Restreint = v.candidats(cat, ""), v.restreint()
+		res.Items, res.Restreint = ranger(v.candidats(cat, ""), word, v.seulInstalles), v.restreint()
 		if len(res.Items) == 0 {
 			res.Note = cat.Note
 			if res.Note == "" && res.Restreint {

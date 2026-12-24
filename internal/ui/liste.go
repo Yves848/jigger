@@ -1,7 +1,9 @@
 package ui
 
 import (
+	"cmp"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -37,6 +39,10 @@ type Liste struct {
 	mode   ModeFiltre
 	regex  *regexp.Regexp // nil si le motif ne compile pas, ou en mode sous-chaîne
 	valide bool           // le motif courant compile-t-il ? (toujours vrai hors regex)
+
+	// exactPremier met en tête la ligne dont la clé est exactement la saisie. Le sélecteur le
+	// demande, parce que le popup le fait ; un tableau garde l'ordre de ses colonnes.
+	exactPremier bool
 
 	curseur int
 	offset  int
@@ -108,12 +114,24 @@ func (l *Liste) appliquer() {
 			}
 		}
 	}
+	if l.exactPremier && q != "" {
+		slices.SortStableFunc(filtrees, func(a, b Ligne) int {
+			return cmp.Compare(b2i(!strings.EqualFold(a.Cle(), q)), b2i(!strings.EqualFold(b.Cle(), q)))
+		})
+	}
 	l.filtrees = filtrees
 
 	if l.curseur >= len(l.filtrees) {
 		l.curseur = max(0, len(l.filtrees)-1)
 	}
 	l.borner()
+}
+
+func b2i(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 func (l *Liste) borner() {

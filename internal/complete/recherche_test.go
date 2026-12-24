@@ -92,7 +92,7 @@ func TestLesCachesDeLaVersionDAvantServentEncore(t *testing.T) {
 			m: pacman.New("yay"), ligne: "yay -S zorg", index: "yay-index",
 			bruts:   map[string][]string{"pacman-sync": {"extra zorglub 1-1", "extra zsh 1-1"}, "aur-names": {"zorglub-bin", "Zorgdragon"}},
 			ecrire:  func() error { return pacman.New("yay").Warm(pm.ScopeStale) },
-			attendu: []Item{{Name: "Zorgdragon", Badge: pm.BadgeAUR}, {Name: "zorglub", Badge: pm.BadgeRepo}, {Name: "zorglub-bin", Badge: pm.BadgeAUR}},
+			attendu: []Item{{Name: "zorglub", Badge: pm.BadgeRepo}, {Name: "Zorgdragon", Badge: pm.BadgeAUR}, {Name: "zorglub-bin", Badge: pm.BadgeAUR}},
 		},
 		{
 			m: winget.New(), ligne: "winget install git.", index: "winget-index",

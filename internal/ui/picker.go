@@ -141,6 +141,7 @@ func New(title string, res complete.Result) Model {
 		input:      ti,
 		decrire:    res.Description,
 	}
+	m.liste.exactPremier = true
 	m.sync()
 	return m
 }

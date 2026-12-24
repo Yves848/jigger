@@ -262,7 +262,7 @@ brew list --              les options de list
 pacman -S ripg            idem sous Arch : c'est le drapeau qui fait office de verbe
 pacman -R rip             -R, -Rns… → seulement les paquets installés
 pacman -Q --              les options de -Q
-yay -S visual             les dépôts *et* l'AUR, dans une seule liste
+yay -S visual             les dépôts, puis l'AUR, dans une seule liste
 winget install Git.       idem, côté Windows
 scoop uninstall 7z
 ```
@@ -295,6 +295,10 @@ distingue. ◆ est un paquet de dépôt — avec sa version, et le ● qui dit q
 ▣ un paquet de l'AUR. ⇥ sur la première ligne insère
 `yay -S omarchy/visual-studio-code-bin`, **qualifié** : ce nom est porté par un dépôt
 *et* par l'AUR, et un `yay -S` non qualifié s'arrêterait pour demander lequel.
+
+Les paquets des dépôts viennent d'abord, puis l'AUR, chacun par ordre alphabétique :
+`yay -S fire` commence par `firecracker` et `firefox`, pas par les quarante variantes de
+l'AUR. Un nom tapé en entier passe toujours premier, d'où qu'il vienne.
 
 | Touche | Effet |
 |---|---|
@@ -351,7 +355,7 @@ Puis `(bird|fly)` n'en garde que quatre.
 La même démonstration, sur un catalogue bien plus vaste : par préfixe, `fire` retient les
 noms qui commencent par lui ; `^R`, et les noms qui portent `fire` au milieu les
 rejoignent — la liste s'élargit d'abord, exactement comme sur macOS. Puis `(bird|fly)` la
-resserre sur les `firebird*` et les `firefly*`, dépôts et AUR mêlés dans une seule liste.
+resserre sur les `firebird*` et les `firefly*`, dépôts et AUR dans une seule liste.
 
 **Windows — `winget install fire`, puis `^R`**
 
