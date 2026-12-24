@@ -907,6 +907,68 @@ FINCAS
 
 }
 
+# jigger_lancer <commande> : ce qu'une commande écrit dans un pseudo-terminal, tel quel, sans
+# le retour chariot que le terminal ajoute à chaque ligne. Dix secondes au plus.
+#
+# Bubble Tea demande sa couleur de fond au terminal dès le démarrage (OSC 11, puis la place
+# du curseur) et attend la réponse cinq secondes : le banc répond, et ôte la question, qu'un
+# terminal n'affiche pas.
+jigger_lancer() {
+  local out='' bloc question=$'\e]11;?\e\\\e[6n'
+  local -i i
+  # Le `read` final retient le terminal ouvert : sous Linux, fermé trop tôt, il perd la fin.
+  zpty -b lancer "$1; print -n FIN; read -t 10"
+  for (( i = 0; i < 500; i++ )); do
+    while zpty -r -t lancer bloc 2>/dev/null; do out+=$bloc; done
+    if [[ $out == *$question* ]]; then
+      out=${out/$question}
+      zpty -w -n lancer $'\e[1;1R'
+    fi
+    [[ $out == *FIN ]] && break
+    sleep 0.02
+  done
+  zpty -d lancer 2>/dev/null
+  [[ $out == *FIN ]] || { print -r -- "PAS DE FIN : $out"; return 0 }
+  print -r -- "${${out%FIN}//$'\r'/}"
+}
+
+suite_obsoletes() {
+  local out
+  # scoop se lit sur le disque, sans sous-processus : le même sur toute machine.
+  local scoop=${TMPDIR:-/tmp}/jigger-zpty-scoop
+  mkdir -p $scoop/apps/ripgrep/current $scoop/buckets/main/bucket
+  print -r -- '{"version":"14.1.0"}' >$scoop/apps/ripgrep/current/manifest.json
+  print -r -- '{"bucket":"main"}'    >$scoop/apps/ripgrep/current/install.json
+  print -r -- '{"version":"14.1.2"}' >$scoop/buckets/main/bucket/ripgrep.json
+  local env="env -u NO_COLOR -u CLICOLOR JIGGER_PAGER=0 SCOOP=$scoop SCOOP_GLOBAL=$scoop/aucun JIGGER_LANG=fr TERM=xterm-256color COLORTERM=truecolor"
+  local commande="$bin outdated --pm scoop" esc=$'\e['
+  local nu=$'PAQUET   ACTUEL  DISPO   SOURCE\nripgrep  14.1.0  14.1.2  main'
+
+  print -r -- "→ « outdated » dans un terminal : ce qui change, et un total"
+  out=$(jigger_lancer "$env $commande")
+  check "l'ancienne version s'efface"   "$out" "${esc}2m14.1.0${esc}0m"
+  check "la partie qui change ressort"  "$out" "14.1.${esc}1;32m2${esc}0m"
+  check "le total suit, et la commande" "$out" "${esc}2m1 paquet à mettre à jour · ${esc}0mjg upgrade --pm scoop"
+  out=$(jigger_lancer "$env JIGGER_THEME=terminal $commande")
+  check "le thème « terminal » aussi"   "$out" "14.1.${esc}1;32m2${esc}0m"
+
+  print -r -- "→ « outdated » ailleurs : la sortie de toujours, octet pour octet"
+  egal() { if [[ $2 == $3 ]]; then print -r -- "  ok   $1"; else
+           print -r -- "  FAIL $1 : ${(qqqq)2}"; (( failed += 1 )); fi }
+  egal "NO_COLOR"           "$(jigger_lancer "$env NO_COLOR=1 $commande")" $nu
+  egal "TERM=dumb"          "$(jigger_lancer "$env TERM=dumb COLORTERM= $commande")" $nu
+  # Le terminal est là, mais la sortie n'y va pas.
+  egal "un tube"            "$(jigger_lancer "$env $commande | cat")" $nu
+  egal "un tube, CLICOLOR_FORCE" "$(jigger_lancer "$env CLICOLOR_FORCE=1 $commande | cat")" $nu
+  jigger_lancer "$env $commande >$scoop/sortie" >/dev/null
+  egal "un fichier"         "$(<$scoop/sortie)" $nu
+  out=$(jigger_lancer "$env $commande --json")
+  check "--json dans un terminal"       "$out" '"available": "14.1.2"'
+  check "… sans couleur"                "$out" "$esc" non
+  check "… ni total"                    "$out" 'à mettre à jour' non
+  rm -rf $scoop
+}
+
 bilan() {
   if (( failed )); then
     print -r -- ""
@@ -920,7 +982,7 @@ bilan() {
 # Les parties de la suite ne partagent rien : chacune ouvre ses propres pseudo-terminaux et
 # pose ses fichiers dans son TMPDIR. Elles se jouent donc en même temps — la suite passe son
 # temps à attendre des touches, pas à calculer — et leurs sorties s'impriment dans l'ordre.
-local -a parties=(reglages affichage navigation entree partout partout_choix prompt chargement collage_balise collage_nu)
+local -a parties=(reglages affichage navigation entree partout partout_choix prompt obsoletes chargement collage_balise collage_nu)
 
 suite() {
   local banc partie

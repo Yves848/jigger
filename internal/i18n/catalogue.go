@@ -129,6 +129,9 @@ var catalogue = map[string][nbLangues]string{
 
 	// ── En-têtes de tableaux ──────────────────────────────────────────────────────────
 	// Traduits sans risque : --json sert ceux qui analysent.
+	"outdated.total":     {"%d packages to upgrade", "%d paquets à mettre à jour"},
+	"outdated.total_one": {"1 package to upgrade", "1 paquet à mettre à jour"},
+
 	"table.package":   {"PACKAGE", "PAQUET"},
 	"table.current":   {"CURRENT", "ACTUEL"},
 	"table.available": {"AVAILABLE", "DISPO"},

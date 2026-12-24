@@ -521,6 +521,58 @@ func TestEtatVide(t *testing.T) {
 	}
 }
 
+// Hors d'un terminal, `outdated` rend exactement ce qu'il a toujours rendu : ni couleur ni
+// total, sans quoi le script qui lit cette sortie casse sans rien dire. Les octets attendus
+// sont ceux de la version 0.22.1.
+func TestOutdatedRedirigeNeBougePas(t *testing.T) {
+	racine := t.TempDir()
+	for chemin, contenu := range map[string]string{
+		"apps/ripgrep/current/manifest.json": `{"version":"14.1.0"}`,
+		"apps/ripgrep/current/install.json":  `{"bucket":"main"}`,
+		"buckets/main/bucket/ripgrep.json":   `{"version":"15.1.0"}`,
+	} {
+		complet := filepath.Join(racine, filepath.FromSlash(chemin))
+		if err := os.MkdirAll(filepath.Dir(complet), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(complet, []byte(contenu), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("SCOOP", racine)
+	t.Setenv("SCOOP_GLOBAL", filepath.Join(racine, "aucun"))
+	t.Setenv("JIGGER_LANG", "en")
+	// Ce qui pourrait faire croire à un terminal en couleur.
+	t.Setenv("NO_COLOR", "")
+	t.Setenv("COLORTERM", "truecolor")
+	t.Setenv("TERM", "xterm-256color")
+	t.Setenv("CLICOLOR_FORCE", "1")
+	i18n.Recharger()
+	t.Cleanup(i18n.Recharger)
+
+	for _, c := range []struct {
+		argv    []string
+		attendu string
+	}{
+		{[]string{"outdated", "--pm", "scoop"},
+			"PACKAGE  CURRENT  AVAILABLE  SOURCE\nripgrep  14.1.0   15.1.0     main\n"},
+		{[]string{"outdated", "--pm", "scoop", "--json"}, `[
+  {
+    "name": "ripgrep",
+    "version": "14.1.0",
+    "available": "15.1.0",
+    "kind": "S",
+    "source": "main",
+    "pm": "scoop"
+  }
+]`},
+	} {
+		if out := capturerStdout(t, func() { runFacade(c.argv) }); out != c.attendu {
+			t.Errorf("%v rend\n%q\nattendu\n%q", c.argv, out, c.attendu)
+		}
+	}
+}
+
 // isolerConfiguration fait lire au binaire un fichier de configuration à soi, et neutralise
 // JIGGER_THEME : le verdict ne doit rien devoir au shell qui lance `go test` (#186).
 func isolerConfiguration(t *testing.T, contenu string) {

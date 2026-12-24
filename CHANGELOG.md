@@ -29,6 +29,11 @@ shouts less, and it stays readable in terminals that only speak 16 colors.
   telling the two apart. With `JIGGER_THEME=terminal` and in 16 colors, bold comes alone:
   measured on the usual light palettes, cyan letters have a contrast of 2 to 3.3 on their
   background. (#221)
+- **`jg outdated` shows what changes.** In a terminal, the installed version is dimmed and the
+  new one is green from the first part that differs, so a major upgrade no longer looks like
+  a patch; a total follows, with the command that upgrades everything when there is one.
+  Everywhere else — a pipe, a file, `--json`, `NO_COLOR` — the output is the same as before,
+  byte for byte. (#222)
 - **The current row says what the package is.** Its description takes the empty space to the
   right of the name, in the popup and in the full-screen picker, and gives way first: the
   name, the version and the size of the frame do not change. Homebrew descriptions come from
@@ -41,8 +46,7 @@ shouts less, and it stays readable in terminals that only speak 16 colors.
   on a light theme. `terminal` drops the panel and the fixed colors on every terminal, 24
   bits included: your default text, faint for secondary text, and your theme's yellow,
   magenta, green and cyan for ◆, ▣, ● and the accent. The current line has no band then:
-  the `▌` marker carries the state, faint at rest, cyan with the name in bold when the
-  popup has the keyboard. The binary reads the setting on every call, so the full-screen
+  the `▌` marker carries the state, faint at rest, cyan when the popup has the keyboard. The binary reads the setting on every call, so the full-screen
   picker, the disambiguation and elevation prompts, the paged view and the settings
   screen follow too, and a change shows at the next keystroke. Under zsh, a
   `JIGGER_THEME=terminal` set before the `source` without `export` is exported by the

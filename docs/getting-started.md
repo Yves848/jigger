@@ -544,7 +544,9 @@ assimp                    6.0.5
 ```
 
 `jg outdated` adds an `AVAILABLE` column, the version waiting for you — and answers
-"nothing to report" once everything is up to date.
+"nothing to report" once everything is up to date. In a terminal, what changes from one
+version to the other is in green, and a total follows, with the command that upgrades
+everything when there is one. Redirected, it is the plain table: a script can read it.
 
 A `PM` column gets added when **several** managers have answered — no point showing
 it when it would read the same everywhere.

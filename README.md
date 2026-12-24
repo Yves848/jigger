@@ -375,6 +375,10 @@ $ jg outdated --json
 ]
 ```
 
+In a terminal, `jg outdated` also shows what changes: the installed version is dimmed, the
+new one is green from the first part that differs, and a total follows. A pipe, a file and
+`NO_COLOR` get the plain table above.
+
 And an example of raw relay, on `info` (never normalized) — truncated here, but every
 line below is what `brew info fd` actually prints:
 

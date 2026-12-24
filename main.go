@@ -209,7 +209,7 @@ func runFacade(argv []string) int {
 	}
 	if len(res.Rows) > 0 || facade.Normalise(verbe) {
 		if !afficherPagine(verbe, args, res.Rows, o) {
-			fmt.Print(facade.Formater(verbe, res.Rows, o.JSON))
+			imprimerTableau(verbe, args, res.Rows, o)
 		}
 	}
 	return res.Code
@@ -294,6 +294,29 @@ func demanderElevation(r *facade.Rejeu) bool {
 	}
 	m := final.(ui.Model)
 	return m.Chosen != nil && m.Chosen.Name == oui
+}
+
+// imprimerTableau écrit le résultat d'un verbe de lecture sur la sortie standard.
+//
+// La couleur et le total d'`outdated` vont à qui regarde, jamais à qui lit : ils demandent un
+// terminal, et un terminal qui prend la couleur. Partout ailleurs — un tube, un fichier,
+// --json, NO_COLOR — la sortie est celle de toujours, octet pour octet. Des codes de couleur
+// dans un tube casseraient les scripts sans qu'aucune erreur ne le dise.
+func imprimerTableau(verbe pm.Verb, args []string, rows []pm.Package, o optsCLI) {
+	if verbe == "outdated" && !o.JSON && len(rows) > 0 && term.IsTerminal(os.Stdout.Fd()) {
+		sortie := termenv.NewOutput(os.Stdout)
+		profil := sortie.EnvColorProfile()
+		// Une console Windows n'interprète les couleurs que si on le lui demande ; sinon, elle
+		// en imprimerait les codes.
+		rendreConsole, err := termenv.EnableVirtualTerminalProcessing(sortie)
+		if err == nil && profil != termenv.Ascii {
+			defer rendreConsole()
+			appliquerProfil(profil)
+			fmt.Print(facade.FormaterObsoletes(rows, facade.CommandeDeMiseAJour(rows, args, o.PM)))
+			return
+		}
+	}
+	fmt.Print(facade.Formater(verbe, rows, o.JSON))
 }
 
 // afficherPagine ouvre la vue paginée si les conditions sont réunies, et dit si elle

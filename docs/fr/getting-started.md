@@ -542,7 +542,9 @@ assimp                    6.0.5
 ```
 
 `jg outdated` y ajoute une colonne `DISPO`, la version qui t'attend — et répond
-« rien à signaler » quand tout est à jour.
+« rien à signaler » quand tout est à jour. Dans un terminal, ce qui change d'une version à
+l'autre est en vert, et un total suit, avec la commande qui met tout à jour quand il y en a
+une. Redirigé, c'est le tableau nu : un script peut le lire.
 
 Une colonne `PM` s'ajoute quand **plusieurs** gestionnaires ont répondu — inutile de la
 montrer quand elle serait partout la même.
