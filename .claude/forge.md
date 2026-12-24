@@ -38,7 +38,20 @@ où le monde le cherche. Conséquences pratiques :
 la synchronisation suivante — irréversiblement, un dépôt supprimé pouvant déjà avoir été
 cloné ou indexé.
 
-## Publier une release — cinq pièges vérifiés
+**Il ne pousse que `main` et les tags** (`only_protected_branches`, depuis le 2026-12-24).
+Il était coupé depuis le 2026-10-06 ; réglé comme avant, le réactiver aurait publié toutes les
+branches du serveur, sauvegardes comprises. Sa surveillance planifiée est restée arrêtée : le
+jeton `garde-fou-miroir` a expiré (#177).
+
+## Publier une release — six pièges vérifiés
+
+**Un pipeline qui reste `pending` attend un runner.** Les jobs de jigger ne portent pas de
+tag, et seul `cibuilder-go` prend ceux-là ; le runner d'instance du P720 les laisse. Mis en
+pause, `cibuilder-go` a retenu la v0.23.0 sans message d'erreur. Le vérifier avant de taguer :
+
+```bash
+glab api projects/25/runners | python3 -c "import sys,json;[print(r['description'],r['status']) for r in json.load(sys.stdin)]"
+```
 
 **Ne pas créer la release à la main.** Le job `release:` du stage `publier` s'en charge au
 tag : il teste si elle existe, la crée sinon, tire ses notes du `CHANGELOG.md` et la nomme
