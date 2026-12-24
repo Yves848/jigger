@@ -104,7 +104,9 @@ Détail dans `.claude/forge.md` — à lire avant tout geste de release. L'essen
   crée la release et tire ses notes de `CHANGELOG.md` — ne pas la créer à la main.
 - Avant de taguer : `GITHUB_RELEASE_TOKEN` doit être valide, et **seule une écriture réelle le
   prouve** (procédure dans `forge.md`). Pas de tag sans en parler tant que la version n'est pas
-  « déployable publiquement » ; le miroir et sa planification sont suspendus depuis le 2026-10-06.
+  « déployable publiquement » : le miroir est de nouveau actif depuis le 2026-12-24, limité à
+  `main` et aux tags, et ce qui est fusionné devient public. Sa planification de surveillance,
+  elle, reste suspendue.
 - Chaque commit donne une issue GitLab (labels `type::*` + version cible) agrégée en `CHANGELOG.md`.
 
 ## Déploiement pour test
