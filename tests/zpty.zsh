@@ -454,6 +454,42 @@ RC
   check "terminal muet : recharger rallume le popup" "$out" 'apres=1'
   rm -f $reglages_zsh
 
+  print -r -- "→ un réglage posé sans export l'emporte sur le fichier de configuration (#206)"
+  local fic=${TMPDIR:-/tmp}/jigger-zpty-config prec_zsh=${TMPDIR:-/tmp}/jigger-zpty-precedence.zsh
+  local -a purge=(env)
+  local nom
+  for nom in $($bin config --list | awk '{print $1}'); do purge+=(-u $nom); done
+  purge+=(PATH=$root:$PATH JIGGER_CONFIG=$fic)
+  cat > $prec_zsh <<RC
+charger() { source $root/shell/jigger.plugin.zsh }
+vus() { print -r -- "[ROWS=\$JIGGER_ROWS][KEY=\$JIGGER_KEY][BIN=\$JIGGER_BIN][SUDO=\$JIGGER_SUDO]" }
+RC
+  print -r -- $'rows = 5\nkey = "^ "\nsudo = 0\nbin = '$bin > $fic
+  out=$($purge zsh -f -c "source $prec_zsh; charger; vus" 2>/dev/null)
+  check "rien de posé : le fichier vaut"      "$out" "[ROWS=5][KEY=^ ][BIN=$bin][SUDO=0]"
+  out=$($purge zsh -f -c "source $prec_zsh; JIGGER_ROWS=12; JIGGER_KEY='^X^F'; JIGGER_BIN=jigger
+    JIGGER_SUDO=1; charger; vus" 2>/dev/null)
+  check "tout de posé : le shell l'emporte"   "$out" '[ROWS=12][KEY=^X^F][BIN=jigger][SUDO=1]'
+
+  # Le fichier écrit après un premier chargement : les défauts posés par ce chargement-là ne
+  # sont le choix de personne, et ne doivent pas l'emporter sur lui.
+  rm -f $fic
+  out=$($purge zsh -f -c "source $prec_zsh; charger; vus
+    print -r -- \$'rows = 5\nkey = \"^ \"\nsudo = 0\nbin = $bin' > $fic; charger; vus" 2>/dev/null)
+  check "sans fichier : les défauts"          "$out" '[ROWS=8][KEY=^I][BIN=jigger][SUDO=1]'
+  check "fichier écrit, puis rechargé : il vaut" "$out" "[ROWS=5][KEY=^ ][BIN=$bin][SUDO=0]"
+
+  # La garde du prochain réglage : tout réglage déclaré auquel le greffon donne un défaut
+  # doit être retenu comme tel. La liste vient du binaire, pas d'ici.
+  rm -f $fic
+  out=$($purge zsh -f -c "source $prec_zsh; charger; print releve
+    for v in \$(jigger config --list | awk '{print \$1}'); do
+      (( \${(P)+v} && ! \${+_jigger_poses[\$v]} )) && print -r -- \"oublié:\$v\"
+    done; print \"retenus=\${#_jigger_poses}\"" 2>/dev/null)
+  check "chaque défaut du greffon est retenu" "$out" 'oublié:' non
+  check "  et le relevé a bien eu lieu"       "$out" 'retenus=10'
+  rm -f $fic $prec_zsh
+
   print -r -- "→ le popup s'affiche même quand le prompt est en bas de l'écran"
   # Le cas ordinaire d'un terminal en usage : il n'y a rien sous le prompt. Tant que le
   # greffon refusait de faire la place, le cadre ne s'affichait alors jamais — et le

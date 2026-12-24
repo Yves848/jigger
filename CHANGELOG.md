@@ -67,9 +67,13 @@ shouts less, and it stays readable in terminals that only speak 16 colors.
   read `/x` while the binary wrote to the default location. The plugin now exports every
   setting the binary reads (`JIGGER_PAGER`, `JIGGER_CACHE_DIR`, `JIGGER_THEME`, the cache
   lifetimes…) when you have set it. The list comes from the binary's own declarations,
-  through `jigger config --export`, so the next setting is covered too. For the settings
-  read on both sides (`JIGGER_CACHE_DIR`, `JIGGER_LANG`, `JIGGER_LIVE`), what you set in the
-  shell also wins over the configuration file, as documented.
+  through `jigger config --export`, so the next setting is covered too.
+- **zsh: what you set in the shell wins over the configuration file, `export` or not.** With
+  `rows = 5` in the file, `JIGGER_ROWS=12` before the `source` was overwritten: the binary
+  dictates the file's values and could not see a variable that isn't exported, so it took
+  it for unset. The documented order (environment, then file, then defaults) now holds for
+  every setting. The plugin also remembers which defaults it set itself, so re-sourcing
+  `~/.zshrc` after writing the file still picks the file up.
 - **16-color terminals** (`TERM=xterm` over SSH, `screen`, the Linux console). Footer
   keys were cyan on cyan, which made them invisible in Catppuccin, and the current line at
   rest was unreadable. Formulas turned bright red. The palette now picks its 16-color

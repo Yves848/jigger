@@ -143,7 +143,9 @@ func TestExportNEcrasePasLEnvironnement(t *testing.T) {
 // lecture par `$JIGGER_X` dans le même shell verrait aussi les variables non exportées, et
 // ne prouverait donc rien. err_exit est posé : un réglage absent ne doit pas faire échouer
 // l'eval, donc le shell de qui l'a mis dans son .zshrc.
-func zshApresExport(t *testing.T, f *Fichier, avant string) map[string]string {
+//
+// `apres` se joue entre l'export et le relevé.
+func zshApresExport(t *testing.T, f *Fichier, avant, apres string) map[string]string {
 	t.Helper()
 	zsh, err := exec.LookPath("zsh")
 	if err != nil {
@@ -154,7 +156,7 @@ func zshApresExport(t *testing.T, f *Fichier, avant string) map[string]string {
 		t.Skip("env absent")
 	}
 	cmd := exec.Command(zsh, "-f", "-c",
-		"setopt err_exit no_unset\n"+avant+"\neval \"$CODE\"\n"+env)
+		"setopt err_exit no_unset\n"+avant+"\neval \"$CODE\"\n"+apres+"\n"+env)
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "CODE=" + Export(f, Zsh)}
 	out, err := cmd.Output()
 	if err != nil {
@@ -179,7 +181,7 @@ func TestExportTransmetLesReglagesDuBinaire(t *testing.T) {
 	for _, r := range Declares {
 		avant.WriteString(r.Env() + "='posé $ici'\n")
 	}
-	vus := zshApresExport(t, Nouveau(), avant.String())
+	vus := zshApresExport(t, Nouveau(), avant.String(), "")
 	for _, r := range Declares {
 		got, exporte := vus[r.Env()]
 		if r.Portee == Greffon {
@@ -199,27 +201,35 @@ func TestExportTransmetLesReglagesDuBinaire(t *testing.T) {
 // n'a fait.
 func TestExportNExporteRienDeNonPose(t *testing.T) {
 	neutraliseEnvironnement(t)
-	if vus := zshApresExport(t, Nouveau(), "JIGGER_PAGER="); len(vus) != 0 {
+	if vus := zshApresExport(t, Nouveau(), "JIGGER_PAGER=", ""); len(vus) != 0 {
 		t.Errorf("rien n'était posé, mais l'environnement porte %v", vus)
 	}
 }
 
-// Ce que le shell a posé l'emporte sur le fichier (ADR-0003), que le binaire soit seul à
-// lire le réglage (pager) ou que le greffon le lise aussi (cache_dir).
-func TestExportLeShellPrimeSurLeFichierPourLeBinaire(t *testing.T) {
+// Ce que le shell a posé l'emporte sur le fichier (ADR-0003), pour tous les réglages : ceux
+// du binaire (#204) comme ceux du greffon (#206). La valeur se lit dans le shell même, où
+// le greffon la lit.
+func TestExportLeShellPrimeSurLeFichier(t *testing.T) {
 	neutraliseEnvironnement(t)
 	f := Nouveau()
-	f.Poser("pager", "1")
-	f.Poser("cache_dir", "/du/fichier")
-	vus := zshApresExport(t, f, "JIGGER_PAGER=0; JIGGER_CACHE_DIR=/du/shell")
-	if got := vus["JIGGER_PAGER"]; got != "0" {
-		t.Errorf("JIGGER_PAGER = %q chez le binaire, attendu 0", got)
+	var avant, apres strings.Builder
+	for _, r := range Declares {
+		f.Poser(r.Cle, "du fichier")
+		avant.WriteString(r.Env() + "='du shell'\n")
+		apres.WriteString("export " + r.Env() + "\n")
 	}
-	if got := vus["JIGGER_CACHE_DIR"]; got != "/du/shell" {
-		t.Errorf("JIGGER_CACHE_DIR = %q chez le binaire, attendu /du/shell", got)
+	vus := zshApresExport(t, f, avant.String(), apres.String())
+	for _, r := range Declares {
+		if got := vus[r.Env()]; got != "du shell" {
+			t.Errorf("%s = %q : le fichier a écrasé ce que le shell avait posé", r.Env(), got)
+		}
 	}
-	// Et sans rien de posé, le fichier est bien dicté.
-	if got := zshApresExport(t, f, "")["JIGGER_CACHE_DIR"]; got != "/du/fichier" {
-		t.Errorf("JIGGER_CACHE_DIR = %q, attendu la valeur du fichier", got)
+
+	// Et sans rien de posé, le fichier est bien dicté au greffon.
+	vus = zshApresExport(t, f, "", "")
+	for _, r := range Declares {
+		if got := vus[r.Env()]; r.Portee != Binaire && got != "du fichier" {
+			t.Errorf("%s = %q, attendu la valeur du fichier", r.Env(), got)
+		}
 	}
 }

@@ -22,17 +22,10 @@
 #   source /chemin/vers/jigger.plugin.zsh   # dans ~/.zshrc
 # (le binaire `jigger` doit être dans le PATH.)
 
-# Touche du sélecteur classique / d'insertion (par défaut Tab). Surcharge possible avant
-# le source :  JIGGER_KEY='^ '   # Ctrl-Espace
-: "${JIGGER_KEY:=^I}"
-# Le binaire à employer. Déclaré ici, avant tout appel : le reste du greffon s'en sert,
-# y compris la vérification de version.
-: "${JIGGER_BIN:=jigger}"
-
 # Les réglages du fichier de configuration, dictés par le binaire (ADR-0003). Une seule
 # implémentation de la préséance existe, et elle est en Go : le greffon ne lit pas le
 # fichier, il demande. L'export n'émet que ce que le fichier a fixé — jamais un défaut,
-# jamais ce qui vient déjà de l'environnement, qui garde le dernier mot.
+# jamais ce qui est déjà posé, exporté ou non, qui garde le dernier mot (#206).
 #
 # Il transmet aussi au binaire les réglages que lui lit — JIGGER_PAGER, JIGGER_CACHE_DIR,
 # JIGGER_THEME, les durées de cache… — quand ils sont posés sans `export` avant le source,
@@ -44,8 +37,8 @@
 #
 # Au rechargement (`source ~/.zshrc`), les valeurs que le greffon avait posées lui-même
 # sont d'abord retirées : rien ne les distinguerait sinon d'un choix de l'utilisateur, et
-# un défaut exporté l'emporterait pour de bon sur le fichier. Seuls les réglages lus des
-# deux côtés sont concernés ; une valeur changée depuis n'est pas la nôtre, on la garde.
+# un défaut l'emporterait sur le fichier écrit entre-temps. Une valeur changée depuis n'est
+# pas la nôtre, on la garde.
 typeset -gA _jigger_poses
 () {
   local nom
@@ -54,22 +47,35 @@ typeset -gA _jigger_poses
   done
   _jigger_poses=()
 }
-eval "$(command "$JIGGER_BIN" config --export 2>/dev/null)"
 
+# _jigger_defaut <nom> <valeur> pose un défaut et le retient. Tout réglage déclaré côté
+# binaire (internal/config/reglages.go) passe par elle, jamais par « : ${X:=…} ».
+_jigger_defaut() {
+  [[ -n ${(P)1-} ]] && return 0
+  typeset -g "$1=$2"
+  _jigger_poses[$1]=$2
+}
+
+# Le nom du binaire est donné ici sans être posé : le fichier a le droit de le fixer (bin).
+eval "$(command "${JIGGER_BIN:-jigger}" config --export 2>/dev/null)"
+
+# Le binaire à employer. Posé avant tout autre appel : le reste du greffon s'en sert, y
+# compris la vérification de version.
+_jigger_defaut JIGGER_BIN jigger
+# Touche du sélecteur classique / d'insertion (par défaut Tab). Surcharge possible avant
+# le source :  JIGGER_KEY='^ '   # Ctrl-Espace
+_jigger_defaut JIGGER_KEY '^I'
 # Popup vivant. JIGGER_LIVE=0 revient au comportement « Tab seulement » — utile pour
 # isoler un conflit avec un autre plugin de ligne d'édition.
-if [[ -z ${JIGGER_LIVE-} ]]; then
-  JIGGER_LIVE=1
-  _jigger_poses[JIGGER_LIVE]=1
-fi
+_jigger_defaut JIGGER_LIVE 1
 # Candidats affichés dans le popup vivant.
-: "${JIGGER_ROWS:=8}"
+_jigger_defaut JIGGER_ROWS 8
 # En dessous de cette largeur de terminal, le cadre n'a plus de sens : on n'affiche rien.
-: "${JIGGER_MIN_COLUMNS:=30}"
+_jigger_defaut JIGGER_MIN_COLUMNS 30
 # Poser « sudo » en tête d'une opération pacman qui exige root, au moment de l'exécuter.
 # JIGGER_SUDO=0 le désarme — pour une règle sudoers sans mot de passe, un alias maison,
 # ou une machine où l'on est déjà root (cf. _jigger_besoin_sudo).
-: "${JIGGER_SUDO:=1}"
+_jigger_defaut JIGGER_SUDO 1
 
 # La langue des messages du greffon. Même ordre que le binaire : JIGGER_LANG, puis les
 # variables POSIX, puis l'anglais.
@@ -277,15 +283,14 @@ typeset -g _jigger_accept_widget=''                    # ce que ⏎ faisait
 _jigger_cache_dir() {
   [[ -n ${JIGGER_CACHE_DIR-} ]] && return
   if [[ $OSTYPE == darwin* ]]; then
-    typeset -g JIGGER_CACHE_DIR="$HOME/Library/Caches/jigger"
+    _jigger_defaut JIGGER_CACHE_DIR "$HOME/Library/Caches/jigger"
   else
-    typeset -g JIGGER_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/jigger"
+    _jigger_defaut JIGGER_CACHE_DIR "${XDG_CACHE_HOME:-$HOME/.cache}/jigger"
   fi
-  _jigger_poses[JIGGER_CACHE_DIR]=$JIGGER_CACHE_DIR
 }
 _jigger_cache_dir
 
-: "${JIGGER_COMMANDS:=brew pacman yay ssh scp sftp}"
+_jigger_defaut JIGGER_COMMANDS 'brew pacman yay ssh scp sftp'
 typeset -ga _jigger_commands=( ${=JIGGER_COMMANDS//,/ } )
 
 # Les gestionnaires apportés par un PLUGIN ne peuvent pas figurer dans le défaut : ils
@@ -848,9 +853,9 @@ fi
 # La détection est donc ici, hors du bloc oh-my-posh : le catalogue doit être à jour même
 # sans JIGGER_PROMPT (c'est le pendant du `warm --installed` du module PowerShell).
 
-: "${JIGGER_PROMPT:=0}"
+_jigger_defaut JIGGER_PROMPT 0
 # Âge du cache (secondes) au-delà duquel on relance un rafraîchissement détaché.
-: "${JIGGER_PROMPT_TTL:=1800}"
+_jigger_defaut JIGGER_PROMPT_TTL 1800
 # Le TTL seul laisserait le compteur mentir une demi-heure après un `brew upgrade`. On
 # repère donc les commandes brew qui changent l'état, et on rafraîchit dans la foulée —
 # en avant-plan, pour que le prompt qui suit immédiatement l'upgrade soit déjà juste.
