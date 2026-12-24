@@ -1,0 +1,38 @@
+==> Formulae
+a2ps: Any-to-PostScript filter
+actionlint: Static checker for GitHub Actions workflow files
+atool: Archival front-end
+bat: Clone of cat(1) with syntax highlighting and Git integration
+c4core: C++ utilities
+eza: Modern, maintained replacement for ls
+fd: Simple, fast and user-friendly alternative to find
+firebase-cli: Firebase command-line tools
+firefly: Create and manage the Hyperledger FireFly stack for blockchain interaction
+firefoxpwa: Tool to install, manage and use Progressive Web Apps in Mozilla Firefox
+git: Distributed revision control system
+jq: Lightweight and flexible command-line JSON processor
+libdrm: Library for accessing the direct rendering manager
+md4c: C Markdown parser. Fast. SAX-like interface
+neovim: Ambitious Vim-fork focused on extensibility and agility
+ripgrep: Search tool like grep and The Silver Searcher
+wget: Internet file retriever
+zoxide: Shell extension to navigate your filesystem faster
+
+==> Casks
+firealpaca: (Fire Alpaca) Digital painting software
+firebase-admin: (Firebase Admin) Admin user interface for Firebase
+firebird-emu: (firebird) TI Nspire calculator emulator
+firecamp: (Firecamp) Multi-protocol API development platform
+firefly-iota-desktop: (Firefly) Official wallet for IOTA
+firefly-shimmer: (Firefly Shimmer) Official wallet for IOTA
+firefox: (Mozilla Firefox) Web browser
+firefox@beta: (Mozilla Firefox Beta) Web browser
+firefox@developer-edition: (Mozilla Firefox Developer Edition) Web browser
+firefox@esr: (Mozilla Firefox ESR, Mozilla Firefox Extended Support Release) Web browser
+firefox@nightly: (Mozilla Firefox Nightly) Web browser
+firestorm: (Phoenix Firestorm viewer for Second Life) Viewer for accessing Virtual Worlds
+fireworks: (Fireworks) Particle effects editor
+firezone: (Firezone) Zero-trust access platform built on WireGuard
+ghostty: (Ghostty) Terminal emulator that uses platform-native UI and GPU acceleration
+raycast: (Raycast) Control your tools with a few keystrokes
+zed: (Zed) Multiplayer code editor

@@ -621,6 +621,7 @@ func runRender(args []string) int {
 		frame.Sel = min(max(*sel, 0), len(frame.Items)-1)
 		frame.Offset = ui.ScrollOffset(frame.Sel, len(frame.Items), *rows)
 		left = res.Prefix + res.InsertItem(frame.Items[frame.Sel])
+		frame.Description = res.Description(frame.Items[frame.Sel])
 	} else {
 		frame.Sel = -1
 	}

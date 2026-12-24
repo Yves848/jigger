@@ -83,6 +83,19 @@ func (r Result) InsertItem(it Item) string {
 	return mgr.Insert(cat, r.Sub, r.Prefix, it.Name)
 }
 
+// Description dit ce qu'est un candidat, si son gestionnaire le sait. Une sous-commande et
+// une option n'en ont pas : seuls les noms d'un catalogue se demandent.
+func (r Result) Description(it Item) string {
+	if !r.Catalogue {
+		return ""
+	}
+	mgr := r.mgr
+	if mgr == nil {
+		mgr = r.mgrsParPM[it.PM]
+	}
+	return pm.Description(mgr, it)
+}
+
 // Title résume le contexte, en tête du popup : « winget install », « pacman -Rns ». La
 // sous-commande y figure telle qu'elle a été tapée : le titre montre la ligne qu'on est en
 // train d'écrire, pas la clé minusculée avec laquelle jigger interroge ses tables.

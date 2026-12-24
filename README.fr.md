@@ -61,6 +61,9 @@ il ne requiert que le gestionnaire lui-même.
 - **Badges** et **indicateur « installé »** dans le sélecteur : ◆ pour le cas ordinaire
   (formula, paquet du catalogue winget, bucket `main`), ▣ pour l'autre (cask, application
   détectée hors catalogue, bucket tiers).
+- **Ce qu'est le candidat courant** : sa ligne montre la description du paquet, pour
+  Homebrew, les dépôts Arch et scoop. Les listes de l'AUR et de winget ne donnent que des
+  noms.
 - **Corrections automatiques** — celles qui évitent une commande fautive :
   - brew : choisir un cask « pur » derrière `install`/`reinstall` insère `--cask <nom>` ;
   - scoop : un nom présent dans plusieurs buckets s'insère qualifié, `main/flux` ;

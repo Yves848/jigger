@@ -16,6 +16,12 @@ shouts less, and it stays readable in terminals that only speak 16 colors.
 
 ### Added
 
+- **The current row says what the package is.** Its description takes the empty space to the
+  right of the name, in the popup and in the full-screen picker, and gives way first: the
+  name, the version and the size of the frame do not change. Homebrew descriptions come from
+  `brew desc` (0.2 s, no network), those of the Arch repositories from `pacman -Ss`, both in
+  the background; scoop's are read from the manifest. The AUR and winget lists have none, and
+  neither do Homebrew's fonts. (#218)
 - **A popup in your terminal's colors: `JIGGER_THEME=terminal`** (or `theme = terminal` in
   `jigger config`). The default `jigger` theme keeps its dark panel, which is what keeps
   its fixed colors readable everywhere — and what pops a dark slab under every keystroke

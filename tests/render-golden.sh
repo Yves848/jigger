@@ -17,8 +17,8 @@
 # Le catalogue vient maintenant de tests/golden/catalogue : quelques noms publics par
 # gestionnaire, leurs descriptions, une liste d'installés. Le banc en fait un dossier
 # jetable, y bâtit les caches avec `jigger warm` — donc par le binaire éprouvé, quel que
-# soit son format de cache —, et des programmes vides tiennent lieu de gestionnaires :
-# aucun vrai n'est lancé, et la réponse est la même sur toute machine.
+# soit son format de cache —, et de faux gestionnaires, qui ne savent que rendre leurs
+# descriptions, tiennent lieu des vrais : la réponse est la même sur toute machine.
 #
 # Le banc fait partie de `make test-all`. Un changement de rendu voulu se recapture à la
 # main, dans le même commit : la différence de la référence est ce qu'on relit pour savoir
@@ -43,18 +43,18 @@ preparer() {
   # `cp` pose des dates fraîches : les caches bruts ne sont pas périmés, donc `warm` ne
   # demande rien aux gestionnaires et se contente de les fusionner.
   cp "$source"/cache/* "$banc/cache/"
-  cp -R "$source/homebrew" "$banc/homebrew"
   while read -r chemin; do mkdir -p "$banc/prefix/$chemin"; done < "$source/installes"
   echo '{"version":"26.00","description":"File archiver"}' > "$banc/scoop/buckets/main/bucket/7zip.json"
   printf 'Host archlight\n  HostName 192.0.2.207\nHost pve\n  HostName 192.0.2.8\n' > "$banc/home/.ssh/config"
-  for nom in brew winget pacman yay; do
-    printf '#!/bin/sh\nexit 0\n' > "$banc/bin/$nom"
-    chmod +x "$banc/bin/$nom"
-  done
+  # Les gestionnaires ne répondent qu'à une question, celle des descriptions.
+  for nom in brew winget pacman yay; do printf '#!/bin/sh\n' > "$banc/bin/$nom"; done
+  echo "[ \"\$1\" = desc ] && cat '$source/reponses/brew-desc'; exit 0" >> "$banc/bin/brew"
+  echo "[ \"\$1\" = -Ss ] && cat '$source/reponses/pacman-Ss'; exit 0" >> "$banc/bin/pacman"
+  chmod +x "$banc"/bin/*
 
   export JIGGER_CACHE_DIR="$banc/cache" JIGGER_CONFIG="$banc/home/config" JIGGER_LANG=fr
   export HOME="$banc/home" XDG_CONFIG_HOME="$banc/home/.config" XDG_CACHE_HOME="$banc/home/.cache"
-  export HOMEBREW_PREFIX="$banc/prefix" HOMEBREW_CACHE="$banc/homebrew"
+  export HOMEBREW_PREFIX="$banc/prefix"
   export SCOOP="$banc/scoop" SCOOP_GLOBAL="$banc/aucun" JIGGER_PACMAN_LOCAL="$banc/pacman" PATH="$banc/bin:$PATH"
   unset JIGGER_THEME NO_COLOR 2>/dev/null || true
   "$binaire" warm > /dev/null

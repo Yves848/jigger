@@ -1,0 +1,52 @@
+extra/firecracker 1.19.0-1
+    Secure and fast microVMs for serverless computing
+extra/firecracker-docs 1.19.0-1
+    Secure and fast microVMs for serverless computing (documentation)
+extra/firefox 162.0.2-1
+    Fast, Private & Safe Web Browser
+extra/firefox-adblock-plus 4.56.1-1
+    Extension for firefox which blocks ads and banners
+extra/firefox-dark-reader 4.9.130-1
+    Inverts brightness of web pages and aims to reduce eyestrain while browsing the web
+extra/firefox-decentraleyes 3.0.3-1
+    Local emulation of Content Delivery Networks
+extra/firefox-developer-edition 163.0b7-1
+    Fast, Private & Safe Web Browser (Developer Edition)
+extra/firefox-extension-mailvelope 6.1.0-2
+    Browser extension for OpenPGP encryption with Webmail
+extra/firefox-extension-passff 1.17.0-2
+    zx2c4 pass manager addon for firefox
+extra/firefox-extension-plasma-integration 2.2.1-1
+    KDE Plasma Browser Integration extension for Firefox
+extra/firefox-noscript 13.6.40-1
+    Extension for firefox which disables javascript
+extra/firefox-pgo-data 162.0.2-1
+    PGO profile used to build Firefox
+extra/firefox-spell-ru 0.4.5.2resigned1-1
+    Russian spellchecker dictionary for Firefox
+extra/firefox-tree-style-tab 4.4.4-1
+    Firefox extension to show tabs like a tree
+extra/firefox-tridactyl 1.25.0-1
+    Replace Firefox's control mechanism with one modelled on Vim
+extra/firefox-ublock-origin 1.78.2-1
+    Efficient blocker add-on for various browsers. Fast, potent, and lean
+extra/firefoxpwa 2.21.0-1
+    A tool to install, manage and use Progressive Web Apps (PWAs) in Mozilla Firefox (native component)
+extra/firejail 0.9.82.2-1
+    Linux namespaces sandbox program
+extra/firetools 0.9.72-3
+    Graphical user interface of Firejail
+extra/firewall-applet 2.5.2-2
+    Systray applet for firewallD
+extra/firewall-config 2.5.2-2
+    Graphical user interface for firewallD configuration
+extra/firewalld 2.5.2-2
+    Firewall daemon with D-Bus interface
+extra/firewalld-test 2.5.2-2
+    FirewallD test suite
+extra/git 2.98.0-1
+    the fast distributed version control system
+extra/rustup 1.29.4-1
+    The Rust toolchain installer
+extra/zsh 5.9.3-1
+    A very advanced and programmable command interpreter (shell) for UNIX

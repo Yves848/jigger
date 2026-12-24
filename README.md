@@ -59,6 +59,8 @@ nothing but the package manager itself.
 - **Badges** and an **"installed" indicator** in the picker: ◆ for the ordinary case
   (formula, catalog package on winget, `main` bucket), ▣ for the other one (cask,
   application detected outside the catalog, third-party bucket).
+- **What the current candidate is**: its row shows the package's description, for Homebrew,
+  the Arch repositories and scoop. The AUR and winget lists only give names.
 - **Automatic corrections** — the kind that prevent a broken command:
   - brew: picking a "pure" cask behind `install`/`reinstall` inserts `--cask <name>`;
   - scoop: a name present in several buckets is inserted qualified, `main/flux`;

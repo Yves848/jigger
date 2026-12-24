@@ -31,6 +31,8 @@ type Frame struct {
 	FilterView string // ligne de filtre déjà rendue (mode pick) ; "" = pas de ligne
 	Empty      string // message affiché quand il n'y a aucun candidat
 	Keys       []Key  // rappels de touches du pied
+	// Description dit ce qu'est le candidat courant ; vide si on ne sait pas.
+	Description string
 	// Focused dit si le popup a le clavier — c'est-à-dire si les flèches lui reviennent
 	// plutôt qu'à l'historique du shell. Sans focus, la ligne courante reste marquée (⇥
 	// l'insère toujours) mais d'une teinte au repos : c'est le seul indice qui dit à
@@ -128,7 +130,11 @@ func (f Frame) Render() string {
 	offset := min(max(f.Offset, 0), len(f.Items)-1)
 	end := min(offset+f.rows(), len(f.Items))
 	for i := offset; i < end; i++ {
-		lignes = append(lignes, clip(f.renderRow(f.Items[i], i == f.Sel, avecPM), w))
+		description := ""
+		if i == f.Sel {
+			description = f.Description
+		}
+		lignes = append(lignes, clip(f.renderRow(f.Items[i], i == f.Sel, avecPM, description), w))
 	}
 	return f.encadrer(lignes, f.compteur(), f.footer(w-5))
 }
@@ -239,7 +245,7 @@ func pad(n int) string {
 	return base.Render(strings.Repeat(" ", n))
 }
 
-func (f Frame) renderRow(it complete.Item, selected bool, avecPM bool) string {
+func (f Frame) renderRow(it complete.Item, selected, avecPM bool, description string) string {
 	glyph := glyphe(it.Badge)
 
 	// Partie droite (alignée au bord) : version installée, point « installé », puis PM
@@ -343,8 +349,26 @@ func (f Frame) renderRow(it complete.Item, selected bool, avecPM bool) string {
 		// (spec §5).
 		right += sur(couleur(it.Badge)).Render(it.PM)
 	}
-	return left + esp(gap) + right + esp(2)
+	// La description prend ce qui reste, et rien d'autre : elle est coupée la première, et
+	// disparaît plutôt que de se réduire à une bribe.
+	texte := ""
+	if description != "" {
+		place, ecart := gap-2, 0
+		if right != "" {
+			ecart = 2
+		}
+		if place -= ecart; place >= descriptionMin {
+			texte = tronquer(description, place)
+			gap -= lipgloss.Width(texte) + ecart
+			texte = ver.Render(texte) + esp(ecart)
+		}
+	}
+	return left + esp(gap) + texte + right + esp(2)
 }
+
+// descriptionMin est la place, en colonnes, en dessous de laquelle une description ne dirait
+// plus rien.
+const descriptionMin = 12
 
 // versions rend les deux moitiés de « ancienne → nouvelle » d'une mise à jour en attente. La
 // nouvelle est calée à gauche dans une colonne commune à toute la liste : les flèches tombent

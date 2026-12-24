@@ -158,3 +158,26 @@ func TestBucketSansSousDossier(t *testing.T) {
 		t.Fatalf("manifeste à la racine du bucket ignoré : %v", cat.Names)
 	}
 }
+
+// La description est dans le manifeste du bucket que l'insertion désignera.
+func TestDescription(t *testing.T) {
+	racine := t.TempDir()
+	t.Setenv("SCOOP", racine)
+	t.Setenv("SCOOP_GLOBAL", filepath.Join(racine, "aucun"))
+	for bucket, texte := range map[string]string{"extras": "celle d'extras", "main": "celle de main"} {
+		dir := filepath.Join(racine, "buckets", bucket, "bucket")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		ecrire(t, filepath.Join(dir, "7zip.json"), `{"version":"1","description":"`+texte+`"}`)
+		if bucket == "extras" {
+			ecrire(t, filepath.Join(dir, "vlc.json"), `{"version":"1","description":"Media player"}`)
+			ecrire(t, filepath.Join(dir, "casse.json"), `{"version":`)
+		}
+	}
+	for nom, want := range map[string]string{"7zip": "celle de main", "vlc": "Media player", "casse": "", "absent": "", "../vlc": ""} {
+		if got := New().Description(nom, ""); got != want {
+			t.Errorf("%s : %q, attendu %q", nom, got, want)
+		}
+	}
+}

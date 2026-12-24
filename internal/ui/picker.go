@@ -104,6 +104,9 @@ type Model struct {
 	// saisie, et ce parmi quoi il cherche dès qu'il y en a une.
 	proposees, toutes []Ligne
 
+	// decrire dit ce qu'est un candidat. Demandé pour la ligne courante seulement.
+	decrire func(complete.Item) string
+
 	Chosen  *complete.Item // sélection (nil si annulé)
 	Execute bool           // ↩ : la commande est à exécuter
 
@@ -136,6 +139,7 @@ func New(title string, res complete.Result) Model {
 		liste:      NouvelleListe(enLignes(res.Items), visibleRows),
 		executable: res.Executable,
 		input:      ti,
+		decrire:    res.Description,
 	}
 	m.sync()
 	return m
@@ -278,6 +282,11 @@ func (m Model) View() string {
 		filtre = filterHint.Render("› ") + m.input.View() + modeFiltre(m.liste)
 	}
 
+	description := ""
+	if m.cursor < len(m.filtered) {
+		description = m.decrire(m.filtered[m.cursor])
+	}
+
 	return Frame{
 		Title:      m.title,
 		Items:      m.filtered,
@@ -287,6 +296,8 @@ func (m Model) View() string {
 		Empty:      videDuFiltre(m.input.Value()),
 		Keys:       keys,
 		Focused:    true, // le sélecteur plein écran possède le clavier, par construction
+
+		Description: description,
 	}.Render()
 }
 

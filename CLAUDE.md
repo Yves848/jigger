@@ -54,6 +54,9 @@ Deux contrats distincts, volontairement indépendants (ADR-0002) :
   `internal/{brew,winget,scoop,pacman,ssh}`. La complétion n'appelle pas `Load` mais
   `pm.Chercher`, qui rend un catalogue **partiel**, cherché dans un fichier trié (ADR-0013) :
   un tri faux y ferait disparaître des candidats, seul `pm.StoreTrie` écrit ces fichiers.
+  Trois contrats facultatifs s'y ajoutent, chacun nourri par `warm` : `pm.Chercheur`,
+  `pm.Retardataire` (ce que `upgrade ⇥` propose) et `pm.Descripteur` (la description du
+  candidat courant).
 - **`pm.Bindings`** — *action* : table déclarative `verbe → Binding{Native|Build|Direct}`, et un
   moteur unique (`internal/facade`) qui construit l'argv, exécute et normalise. Ajouter un
   verbe = ajouter une ligne à la table du gestionnaire (`verbs.go`), pas du code par verbe.

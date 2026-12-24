@@ -121,7 +121,9 @@ func (Manager) Warm(scope pm.Scope) error {
 	if len(formulae)+len(casks) == 0 {
 		return nil // brew n'a rien dit : un index vide passerait pour un catalogue à jour
 	}
-	return pm.StoreTrie(ficIndex, fusionner(formulae, casks))
+	err := pm.StoreTrie(ficIndex, fusionner(formulae, casks))
+	warmDescriptions()
+	return err
 }
 
 // Le gestionnaire déclare ses réglages : l'écran de configuration en dérive sa mise en

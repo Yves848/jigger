@@ -2,7 +2,6 @@ package brew
 
 import (
 	"encoding/json"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -33,8 +32,6 @@ func (Manager) Retards() pm.Retards {
 	}
 	return retards
 }
-
-func existe(chemin string) bool { _, err := os.Stat(chemin); return err == nil }
 
 // Obsoletes lit la sortie de `brew outdated --json=v2` pour en faire la liste des paquets
 // qu'une mise à jour changerait. Deux écarts avec le verbe `outdated`, qui rend tout :
