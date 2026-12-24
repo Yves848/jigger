@@ -7,7 +7,7 @@
 #     s'affiche sous le prompt et suit la frappe, sans rien demander. ↓ (ou ^N) fait
 #     entrer dans la liste, ↑ (ou ^P) en ressort et rend l'historique, ⇥ insère le
 #     candidat courant, ⏎ le pose et exécute la ligne dans la même frappe, ^G ferme le
-#     popup pour la ligne en cours.
+#     popup pour la ligne en cours. Un texte collé ne l'ouvre pas ; la frappe suivante, si.
 #   • Tab classique — quand le popup vivant est éteint (JIGGER_LIVE=0), ⇥ ouvre le
 #     sélecteur interactif plein écran (`jigger pick`, avec son filtre en sous-chaîne).
 #
@@ -255,6 +255,10 @@ typeset -g _jigger_shown=0      # un cadre est-il actuellement à l'écran ?
 typeset -g _jigger_row_value='' # ligne écran du curseur (réponse au DSR)
 typeset -gi _jigger_dsr_misses=0 # DSR restés sans réponse d'affilée
 typeset -gi _jigger_focused=0   # le popup a-t-il le clavier ? (cf. _jigger_step)
+typeset -gi _jigger_colle=0     # la ligne vient d'un collage : le popup se tait (#208)
+typeset -gi _jigger_rafale=0    # un collage sans balises est en train d'arriver
+typeset -gF _jigger_rafale_fin=0 # quand le dernier s'est achevé
+typeset -g _jigger_vue=''       # la ligne entière au redessin précédent
 typeset -g _jigger_up_widget='' _jigger_down_widget='' # ce que les flèches faisaient
 typeset -g _jigger_accept_widget=''                    # ce que ⏎ faisait
 
@@ -394,9 +398,11 @@ _jigger_row() {
   _jigger_row_value=''
   local reply='' c
   print -n $'\e[6n' >/dev/tty
+  # La fin se reconnaît à la réponse entière, pas à son seul « R » : un R tapé ou collé
+  # pendant l'attente arrêtait la lecture trop tôt, et tout ce qui était lu se perdait.
   while read -r -t 0.15 -k 1 c 2>/dev/null; do
     reply+=$c
-    [[ $c == 'R' ]] && break
+    [[ $c == 'R' && $reply == *$'\e['[0-9]##';'[0-9]##'R' ]] && break
   done
   if [[ $reply == (#b)(*)$'\e['([0-9]##)';'[0-9]##'R' ]]; then
     [[ -n $match[1] ]] && zle -U -- "$match[1]"   # frappes arrivées entre-temps
@@ -404,6 +410,7 @@ _jigger_row() {
     _jigger_dsr_misses=0
     return 0
   fi
+  [[ -n $reply ]] && zle -U -- "$reply"   # pas de réponse : ce ne sont que des frappes
   # Un terminal qui ne répond pas coûterait le délai d'attente à chaque frappe : au bout
   # de deux essais, on éteint le popup vivant pour la session (⇥ reste disponible).
   (( _jigger_dsr_misses += 1 ))
@@ -462,10 +469,59 @@ _jigger_erase() {
   _jigger_shown=0
 }
 
+# _jigger_collage rend 0 si la ligne vient d'un collage, et que le popup doit donc se
+# taire. Coller, c'est poser un texte déjà écrit : il n'y a rien à compléter, et ⏎ ne doit
+# rien y changer (#208). Le silence dure tant que la ligne reste telle que collée ; la
+# première modification à la main rend le popup, et ⇥ aussi (cf. _jigger_widget).
+#
+# Deux sortes de collage :
+#
+#   • balisé — le cas ordinaire : le terminal encadre le texte et zsh le pose d'un coup par
+#     le widget `bracketed-paste`. On lit son NOM dans $LASTWIDGET plutôt que d'envelopper
+#     le widget : oh-my-zsh et d'autres le remplacent, parfois après nous, mais gardent ce
+#     nom.
+#   • nu — le terminal ne balise pas, et le texte arrive comme une frappe très rapide. On
+#     le reconnaît à ce qui attend déjà derrière le caractère qu'on vient d'insérer. Six
+#     octets, et non un seul : à un ou deux caractères d'avance, c'est quelqu'un qui tape
+#     plus vite que le popup ne se dessine. Un collage plus court que cela passe donc pour
+#     une frappe.
+_jigger_collage() {
+  local avant=$_jigger_vue
+  local -i attente=$(( PENDING + KEYS_QUEUED_COUNT ))
+  _jigger_vue=$BUFFER
+
+  if (( ! _jigger_rafale )); then
+    [[ $BUFFER == "$avant" ]] && return $(( ! _jigger_colle ))
+    if [[ ${LASTWIDGET-} != bracketed-paste ]]; then
+      # Un long collage nu arrive en plusieurs morceaux : ce qui suit la fin du précédent
+      # de trop près pour une main en est la suite.
+      if [[ ${LASTWIDGET-} == *self-insert* ]] && (( ${#BUFFER} > ${#avant} )) &&
+         (( attente >= 6 || EPOCHREALTIME - _jigger_rafale_fin < 0.03 )); then
+        _jigger_rafale=1
+      else
+        _jigger_colle=0
+        return 1
+      fi
+    fi
+  fi
+  if (( _jigger_rafale && attente == 0 )); then
+    _jigger_rafale=0
+    _jigger_rafale_fin=$EPOCHREALTIME
+  fi
+
+  # Ce que le popup savait d'avant le collage ne vaut plus pour cette ligne.
+  _jigger_colle=1
+  _jigger_focused=0
+  _jigger_count=0
+  _jigger_frame=''
+  _jigger_key=''
+  return 0
+}
+
 # Popup effectivement à l'écran ?
 _jigger_active() {
   (( JIGGER_LIVE )) || return 1
-  (( _jigger_dismissed )) && return 1
+  (( _jigger_dismissed || _jigger_colle )) && return 1
   _jigger_is_watched || return 1
   (( _jigger_count > 0 ))
 }
@@ -476,6 +532,12 @@ _jigger_active() {
 # rendu.
 _jigger_redisplay() {
   (( JIGGER_LIVE )) || return
+  # En premier : cette fonction suit la ligne d'un redessin à l'autre, même quand elle
+  # n'est pas celle d'un gestionnaire.
+  if _jigger_collage; then
+    _jigger_erase
+    return
+  fi
   if (( _jigger_dismissed )) || ! _jigger_is_watched || (( COLUMNS < JIGGER_MIN_COLUMNS )); then
     _jigger_erase
     return
@@ -553,7 +615,7 @@ _jigger_up()   { _jigger_step -1 || zle ${_jigger_up_widget:-.up-line-or-history
 _jigger_toggle_regex() {
   # Le bon critère est « le popup vaut pour cette ligne », pas « il y a des candidats » :
   # c'est justement quand la liste est vide qu'on veut changer de mode.
-  if (( JIGGER_LIVE )) && (( ! _jigger_dismissed )) && _jigger_is_watched; then
+  if (( JIGGER_LIVE )) && (( ! _jigger_dismissed && ! _jigger_colle )) && _jigger_is_watched; then
     _jigger_regex=$(( ! _jigger_regex ))
     _jigger_sel=0
     zle -R
@@ -664,9 +726,11 @@ _jigger_widget() {
   fi
 
   if (( JIGGER_LIVE )); then
-    # Popup fermé par ^G : ⇥ le rouvre.
-    if (( _jigger_dismissed )); then
+    # Popup fermé par ^G, ou tu par un collage : ⇥ le rouvre. Pas une tabulation prise
+    # DANS un collage, en revanche : personne ne l'a frappée.
+    if (( _jigger_dismissed || (_jigger_colle && ! _jigger_rafale) )); then
       _jigger_dismissed=0
+      _jigger_colle=0
       _jigger_key=''
       return
     fi
@@ -722,6 +786,9 @@ _jigger_line_init() {
   _jigger_selline=''
   _jigger_focused=0
   _jigger_dismissed=0
+  _jigger_colle=0
+  _jigger_rafale=0
+  _jigger_vue=''
   _jigger_count=0
   _jigger_frame=''
   _jigger_key=''
@@ -798,7 +865,7 @@ _jigger_defaut JIGGER_PROMPT_TTL 1800
 # prompt suivant.
 : "${JIGGER_PROMPT_SYNC:=1}"
 
-zmodload -i zsh/datetime          # $EPOCHSECONDS, pour ne pas forker `date`
+zmodload -i zsh/datetime          # $EPOCHSECONDS et $EPOCHREALTIME, sans forker `date`
 autoload -Uz add-zsh-hook
 
 typeset -gi _jigger_prompt_dirty=0    # le compteur du prompt est connu faux

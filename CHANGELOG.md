@@ -89,6 +89,15 @@ shouts less, and it stays readable in terminals that only speak 16 colors.
   now goes as typed. `↓` then `⏎`, or `⇥`, still pick the current candidate. `render`
   says so in a new `enter=` metadata field, which both plugins read. An older binary
   doesn't emit it, and the plugins keep the previous behavior.
+- **Pasting no longer opens the popup**, in zsh and in PowerShell, neither while the text
+  arrives nor once it is there. `⏎` also ran something else than what was pasted: a pasted
+  `brew uninst` became `brew uninstall`. The line now goes as pasted; the next key that
+  changes it brings the popup back, and so does `⇥`. zsh relies on bracketed paste. Where
+  the terminal doesn't mark pastes, and always under PowerShell, a burst of characters
+  counts as one, so a paste of a few characters can still pass for typing.
+- **zsh: an `R` typed or pasted at the wrong moment no longer loses characters.** While
+  asking the terminal where the cursor is, the plugin stopped reading at the first `R`,
+  the letter that ends the answer, and dropped what it had read.
 - **The zsh plugin loads under `setopt nounset`.** A bare `$JIGGER_CACHE_DIR` aborted the
   `source`: one error line, and no popup, no keys, nothing installed. Three more bare
   references (`NO_COLOR`, `COLORTERM`, `TERM`) only showed while typing, as an error

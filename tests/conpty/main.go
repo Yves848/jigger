@@ -28,6 +28,8 @@ import (
 func main() {
 	rc := flag.String("rc", "", "script PowerShell chargé avant de taper (comme un ~/.zshrc)")
 	keys := flag.String("keys", "", `touches à taper ; échappements Go acceptés (\t, \r, \x1b[B…)`)
+	colle := flag.String("paste", "", "texte collé après -keys, d'une seule écriture ; mêmes échappements")
+	apres := flag.String("then", "", "touches à taper après -paste ; mêmes échappements")
 	cmd := flag.String("cmd", `pwsh.exe -NoLogo -NoProfile -NoExit`, "programme lancé dans le pseudo-terminal")
 	cols := flag.Int("cols", 120, "largeur du terminal")
 	rows := flag.Int("rows", 30, "hauteur du terminal")
@@ -44,7 +46,25 @@ func main() {
 		os.Exit(2)
 	}
 
-	out, err := run(*rc, touches, *cmd, *cols, *rows, *settle, *pause, *last)
+	collage, err := unescape(*colle)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "collage illisible :", err)
+		os.Exit(2)
+	}
+	suite, err := unescape(*apres)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "touches illisibles :", err)
+		os.Exit(2)
+	}
+	// Une frappe est une écriture : un texte collé en est donc une seule, comme un terminal
+	// qui le remet d'un bloc.
+	envois := decouper(touches)
+	if collage != "" {
+		envois = append(envois, collage)
+	}
+	envois = append(envois, decouper(suite)...)
+
+	out, err := run(*rc, envois, *cmd, *cols, *rows, *settle, *pause, *last)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "harnais :", err)
 		os.Exit(1)
@@ -69,7 +89,7 @@ func main() {
 // scrutateur d'E/S du runtime, et ConPTY, qui lit son entrée par un ReadFile bloquant,
 // n'y voit qu'une fin de flux — le shell se croit alors sans clavier et rend la main
 // aussitôt.
-func run(rc, keys, cmd string, cols, rows int, settle, pause, last time.Duration) (string, error) {
+func run(rc string, envois []string, cmd string, cols, rows int, settle, pause, last time.Duration) (string, error) {
 	entreeL, entreeE, err := tuyau()
 	if err != nil {
 		return "", err
@@ -141,7 +161,7 @@ func run(rc, keys, cmd string, cols, rows int, settle, pause, last time.Duration
 
 	// Touche par touche, comme un humain : c'est la seule façon d'exercer les
 	// gestionnaires de PSReadLine un par un.
-	for _, touche := range decouper(keys) {
+	for _, touche := range envois {
 		if err := taper(entreeE, touche); err != nil {
 			return "", fmt.Errorf("frappe %q : %w", touche, err)
 		}

@@ -6,7 +6,7 @@
 #     sélecteur s'affiche sous le prompt et suit la frappe, sans rien demander. ↓ (ou ^N)
 #     fait entrer dans la liste, ↑ (ou ^P) en ressort et rend l'historique, ⇥ insère le
 #     candidat courant, ⏎ le pose et exécute la ligne dans la même frappe, ^G ferme le
-#     popup pour la ligne en cours.
+#     popup pour la ligne en cours. Un texte collé ne l'ouvre pas ; la frappe suivante, si.
 #   • Tab classique — quand le popup vivant est éteint (JIGGER_LIVE=0), ⇥ ouvre le
 #     sélecteur interactif plein écran (`jigger pick`).
 #
@@ -235,6 +235,12 @@ $script:Focused   = $false # le popup a-t-il le clavier ? (cf. Step-JiggerSelect
 # rationnelle. Il vaut pour la session : le titre du cadre affiche « [regex] » tant qu'il
 # est actif, donc on ne l'oublie pas.
 $script:Regex     = $false
+# Collage (cf. Step-JiggerPaste).
+$script:Colle     = $null  # la ligne telle qu'un collage l'a laissée : le popup s'y tait
+$script:Rafale    = $false # un collage est en train d'arriver, caractère par caractère
+$script:Rapides   = 0      # caractères arrivés coup sur coup
+$script:Retard    = $false # le cadre reste à refaire : une touche suivait déjà
+$script:Chrono    = [System.Diagnostics.Stopwatch]::StartNew()   # depuis le dernier caractère
 
 # ── Vérifications d'installation ──────────────────────────────────────────────────────
 
@@ -329,10 +335,98 @@ function Test-JiggerLine([string]$Buffer) {
     return $false
 }
 
+# ── Collage ───────────────────────────────────────────────────────────────────────────
+#
+# Coller, c'est poser un texte déjà écrit : il n'y a rien à compléter, et ⏎ ne doit rien y
+# changer (#208). Le popup se tait donc pendant le collage, puis tant que la ligne reste
+# telle que collée ; la première modification à la main le rend, et ⇥ aussi.
+#
+# PSReadLine ne connaît pas le collage balisé, dont zsh se sert : hors ^V et ⇧Inser, qui
+# passent par sa fonction Paste, le terminal lui envoie le texte collé touche par touche.
+# Il faut le distinguer d'une frappe, et deux signes le font :
+#
+#   • ce qui attend derrière le caractère qu'on vient d'insérer. PSReadLine vide la console
+#     dans une file avant de traiter les touches. Six, et non une seule : à une ou deux
+#     touches d'avance, c'est quelqu'un qui tape plus vite que le popup ne se dessine ;
+#   • la cadence, si cette file n'est pas lisible — elle est interne à PSReadLine. Le temps
+#     se mesure d'un caractère au suivant, rendu du popup COMPRIS : une machine lente, où
+#     les frappes s'accumulent derrière chaque rendu, ne passe donc pas pour un collage.
+#
+# Reste le premier caractère : PSReadLine, qui dormait, le lit seul, et on sait seulement
+# que d'autres suivent. On ne dessine alors rien encore ($script:Retard) — la touche
+# suivante dira ce qu'il en est. Si c'en est une qui se sert du cadre (⇥, ⏎, une flèche),
+# Test-JiggerActive le refait d'abord : elle ne doit pas agir sur un candidat périmé.
+
+# Get-JiggerPending compte les touches déjà arrivées et pas encore traitées.
+function Get-JiggerPending {
+    try {
+        $type = [Microsoft.PowerShell.PSConsoleReadLine]
+        $singleton = $type.GetField('_singleton', [System.Reflection.BindingFlags]'NonPublic, Static').GetValue($null)
+        $file = $type.GetField('_queuedKeys', [System.Reflection.BindingFlags]'NonPublic, Instance').GetValue($singleton)
+        if ($file.Count -gt 0) { return $file.Count }
+    } catch { }
+    try { if ([Console]::KeyAvailable) { return 1 } } catch { }
+    return 0
+}
+
+# Step-JiggerPaste dit si le caractère qu'on vient d'insérer appartient à un collage.
+# $Attente : les touches qui suivent ; $Ecart : les millisecondes depuis le caractère
+# précédent. Tout lui est passé, ce qui la rend vérifiable hors console.
+function Step-JiggerPaste([int]$Attente, [double]$Ecart) {
+    if ($Ecart -lt 15) { $script:Rapides++ } else { $script:Rapides = 0 }
+    # Un collage dont le dernier caractère n'est pas relayé ne se termine pas : le temps
+    # s'en charge.
+    if ($Ecart -gt 200) { $script:Rafale = $false }
+
+    if (-not $script:Rafale) {
+        # Un long collage arrive en plusieurs morceaux : ce qui suit la fin du précédent de
+        # trop près pour une main en est la suite.
+        $suite = $null -ne $script:Colle -and $Ecart -lt 30
+        $cadence = $Attente -gt 0 -and $script:Rapides -ge 4
+        if (-not ($suite -or $cadence -or $Attente -ge 6)) { return $false }
+    }
+    $script:Rafale = $Attente -gt 0
+    return $true
+}
+
+# Get-JiggerLine rend la ligne entière, là où Get-JiggerBuffer s'arrête au curseur : se
+# déplacer dans un texte collé ne le modifie pas.
+function Get-JiggerLine {
+    $line = $null
+    $cursor = 0
+    [Microsoft.PowerShell.PSConsoleReadLine]::GetBufferState([ref]$line, [ref]$cursor)
+    return "$line"
+}
+
+# Save-JiggerPaste retient la ligne collée et ferme le popup. Ce qu'il savait d'avant le
+# collage ne vaut plus pour cette ligne.
+function Save-JiggerPaste {
+    if (-not $script:Live) { return }
+    try {
+        $script:Retard = $false
+        $script:Colle = Get-JiggerLine
+        $script:Focused = $false
+        $script:Sel = 0
+        $script:Count = 0
+        $script:Frame = ''
+        $script:Key = ''
+        Hide-JiggerPopup
+    } catch { }   # une frappe n'échoue jamais (cf. Update-JiggerPopup)
+}
+
+# Invoke-JiggerPaste : les touches que PSReadLine lie à Paste. Un presse-papiers vide ne
+# colle rien, et ne ferme donc rien.
+function Invoke-JiggerPaste([string]$Chord, $key, $arg) {
+    $avant = Get-JiggerLine
+    Invoke-JiggerFallback $Chord $key $arg
+    if ((Get-JiggerLine) -cne $avant) { Save-JiggerPaste } else { Update-JiggerPopup }
+}
+
 # Test-JiggerActive : un popup est-il effectivement à l'écran, avec des candidats ?
 function Test-JiggerActive {
     if (-not $script:Live) { return $false }
-    if ($script:Dismissed) { return $false }
+    if ($script:Retard) { Update-JiggerPopup }
+    if ($script:Dismissed -or $null -ne $script:Colle) { return $false }
     if (-not (Test-JiggerLine (Get-JiggerBuffer))) { return $false }
     return $script:Count -gt 0
 }
@@ -483,7 +577,13 @@ function Move-JiggerAnchor([int]$Lignes) {
 # peut pas se mettre à barrer l'écran de rouge (cf. le catch, plus bas).
 function Update-JiggerPopup {
     if (-not $script:Live) { return }
+    $script:Retard = $false
     try {
+        if ($null -ne $script:Colle) {
+            if ((Get-JiggerLine) -ceq $script:Colle) { Hide-JiggerPopup; return }
+            $script:Colle = $null   # la ligne n'est plus celle qu'on a collée
+        }
+        $script:Rafale = $false
         $buffer = Get-JiggerBuffer
         if ($script:Dismissed -or -not (Test-JiggerLine $buffer)) {
             Hide-JiggerPopup
@@ -547,6 +647,10 @@ function Reset-JiggerLine {
     $script:SelLine = ''
     $script:Focused = $false
     $script:Dismissed = $false
+    $script:Colle = $null
+    $script:Rafale = $false
+    $script:Rapides = 0
+    $script:Retard = $false
     $script:Count = 0
     $script:Frame = ''
     $script:Key = ''
@@ -688,7 +792,12 @@ function Invoke-JiggerFallback([string]$Chord, $key, $arg, [string]$Defaut = '')
 # été enregistrée — et un relais écrit par touche d'édition.
 $script:RelaisTexte = {
     param($key, $arg)
+    $ecart = $script:Chrono.Elapsed.TotalMilliseconds
+    $script:Chrono.Restart()
     Invoke-JiggerFallback ([string]$key.KeyChar) $key $arg 'SelfInsert'
+    $attente = Get-JiggerPending
+    if (Step-JiggerPaste $attente $ecart) { Save-JiggerPaste; return }
+    if ($attente -gt 0) { $script:Retard = $true; return }
     Update-JiggerPopup
 }
 
@@ -725,7 +834,8 @@ $script:RelaisEdition = @{
     'Ctrl+Delete'    = { param($key, $arg) Invoke-JiggerFallback 'Ctrl+Delete'    $key $arg; Update-JiggerPopup }
     'Ctrl+w'         = { param($key, $arg) Invoke-JiggerFallback 'Ctrl+w'         $key $arg; Update-JiggerPopup }
     'Ctrl+u'         = { param($key, $arg) Invoke-JiggerFallback 'Ctrl+u'         $key $arg; Update-JiggerPopup }
-    'Ctrl+v'         = { param($key, $arg) Invoke-JiggerFallback 'Ctrl+v'         $key $arg; Update-JiggerPopup }
+    'Ctrl+v'         = { param($key, $arg) Invoke-JiggerPaste    'Ctrl+v'         $key $arg }
+    'Shift+Insert'   = { param($key, $arg) Invoke-JiggerPaste    'Shift+Insert'   $key $arg }
     'Ctrl+y'         = { param($key, $arg) Invoke-JiggerFallback 'Ctrl+y'         $key $arg; Update-JiggerPopup }
     'Ctrl+z'         = { param($key, $arg) Invoke-JiggerFallback 'Ctrl+z'         $key $arg; Update-JiggerPopup }
     'Escape'         = { param($key, $arg) Invoke-JiggerFallback 'Escape'         $key $arg; Update-JiggerPopup }
@@ -793,7 +903,8 @@ function Register-JiggerKey([string]$Chord, [scriptblock]$Relais, [string]$Defau
 # La ligne est un paramètre pour que les tests puissent l'exercer sans console : par
 # défaut, c'est le tampon de PSReadLine, comme partout ailleurs.
 function Invoke-JiggerRegex([string]$Buffer = (Get-JiggerBuffer)) {
-    if (-not $script:Live -or $script:Dismissed -or -not (Test-JiggerLine $Buffer)) {
+    if (-not $script:Live -or $script:Dismissed -or $null -ne $script:Colle -or
+        -not (Test-JiggerLine $Buffer)) {
         return $false
     }
     $script:Regex = -not $script:Regex
@@ -881,9 +992,11 @@ Set-PSReadLineKeyHandler -Chord $script:InsertKey -BriefDescription 'jigger:inse
     }
 
     if ($script:Live) {
-        # Popup fermé par ^G : ⇥ le rouvre.
-        if ($script:Dismissed) {
+        # Popup fermé par ^G, ou tu par un collage : ⇥ le rouvre. Pas une tabulation prise
+        # DANS un collage, en revanche : personne ne l'a frappée.
+        if ($script:Dismissed -or ($null -ne $script:Colle -and -not $script:Rafale)) {
             $script:Dismissed = $false
+            $script:Colle = $null
             $script:Key = ''
             Update-JiggerPopup
             return
