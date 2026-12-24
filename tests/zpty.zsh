@@ -662,8 +662,10 @@ suite_partout_choix() {
   check "↓ ⇥ ⏎"                           "$(partout_recu $'T:brew install player\e[B\t\n')"    'install --cask 5kplayer'
 
   print -r -- "→ une liste ordinaire désigne toujours son premier candidat"
-  check "⏎ complète"                      "$(partout_recu $'T:brew install w\n')"               'install wget'
-  check "après ↓ et une lettre, aussi"    "$(partout_recu $'T:brew install p\e[Bl\n')"         'install plan9port'
+  # Des mots assez longs : là où brew existe, les paquets installés de la machine s'ajoutent
+  # aux candidats, et « w » y désignait warp.
+  check "⏎ complète"                      "$(partout_recu $'T:brew install wge\n')"             'install wget'
+  check "après ↓ et une lettre, aussi"    "$(partout_recu $'T:brew install plan\e[B9\n')"      'install plan9port'
 }
 
 suite_prompt() {
