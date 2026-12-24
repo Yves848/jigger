@@ -11,8 +11,12 @@ lives in the git history.
 
 ## [Unreleased]
 
-The popup, redrawn. It shows up at every keystroke, so it now takes three lines less and
-shouts less, and it stays readable in terminals that only speak 16 colors.
+## [v0.23.0] — 2026-12-24
+
+The popup, redrawn, and ten times faster on a large catalog. It shows up at every keystroke,
+so it now takes three lines less and shouts less, stays readable in terminals that only speak
+16 colors, and no longer rebuilds the whole catalog to show eight names. It also says more:
+what a package is, which letters matched, what is outdated.
 
 ### Added
 
@@ -46,9 +50,10 @@ shouts less, and it stays readable in terminals that only speak 16 colors.
   on a light theme. `terminal` drops the panel and the fixed colors on every terminal, 24
   bits included: your default text, faint for secondary text, and your theme's yellow,
   magenta, green and cyan for ◆, ▣, ● and the accent. The current line has no band then:
-  the `▌` marker carries the state, faint at rest, cyan when the popup has the keyboard. The binary reads the setting on every call, so the full-screen
-  picker, the disambiguation and elevation prompts, the paged view and the settings
-  screen follow too, and a change shows at the next keystroke. Under zsh, a
+  the `▌` marker carries the state, faint at rest, cyan when the popup has the keyboard. The
+  binary reads the setting on every call, so the full-screen picker, the disambiguation and
+  elevation prompts, the paged view and the settings screen follow too, and a change shows at
+  the next keystroke. Under zsh, a
   `JIGGER_THEME=terminal` set before the `source` without `export` is exported by the
   plugin.
 

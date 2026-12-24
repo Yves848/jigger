@@ -49,7 +49,7 @@ import (
 	"gitlab.yg-devworks.com/yves/jigger/internal/ui"
 )
 
-var version = "0.21.0"
+var version = "0.23.0"
 
 // build est vide dans une version publiée, et porte l'empreinte du commit dans un binaire
 // compilé par `make build`.
