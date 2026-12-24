@@ -515,8 +515,10 @@ try {
     # est ANNONCÉ plutôt que fatal — la suite doit rester verte sur macOS et Linux, comme
     # l'en-tête de ce fichier le veut.
     # Hors de Windows, ce chemin est un nom de fichier relatif : le module y crée un cache là où
-    # il tourne. Autant que ce soit dans le dossier jetable de la suite.
+    # il tourne. Autant que ce soit dans le dossier jetable de la suite — y compris pour ce
+    # qu'il lance en fond, qui suit le dossier du processus et non celui de PowerShell.
     $reponse = & pwsh -NoProfile -WorkingDirectory $cache -Command '
+        [Environment]::CurrentDirectory = $PWD.ProviderPath
         try { [Console]::OutputEncoding = [Text.Encoding]::GetEncoding(850) } catch { }
         $page = [Console]::OutputEncoding.CodePage
         Import-Module $env:JIGGER_MODULE_SONDE -Force

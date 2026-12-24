@@ -339,6 +339,10 @@ Five things worth knowing, most of what makes this comfortable:
   one you meant, right in the middle of what jigger had just inserted — and quotes
   around a winget identifier that contains spaces.
 
+In each name, the part that answers what you typed stands out in bold and in teal: the
+beginning of the name most of the time, the part that was found for a `contains` list or a
+regex. In 16 colors and with `JIGGER_THEME=terminal`, bold does it alone.
+
 The badges in front of the names distinguish the two kinds of packages: ◆ for the
 ordinary case (formula, repository package under pacman and yay, catalog package on
 winget, `main` bucket), ▣ for the other one (cask, AUR package, application outside

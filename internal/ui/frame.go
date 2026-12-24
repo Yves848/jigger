@@ -33,6 +33,9 @@ type Frame struct {
 	Keys       []Key  // rappels de touches du pied
 	// Contexte ouvre le pied, avant les touches : ce que la liste a de particulier.
 	Contexte string
+	// Trouve rend la partie d'un nom qui répond à ce qui est tapé, en octets : elle ressort.
+	// nil, ou une partie vide : rien ne ressort.
+	Trouve func(nom string) (debut, fin int)
 	// Description dit ce qu'est le candidat courant ; vide si on ne sait pas.
 	Description string
 	// Focused dit si le popup a le clavier — c'est-à-dire si les flèches lui reviennent
@@ -327,7 +330,7 @@ func (f Frame) renderRow(it complete.Item, selected, avecPM bool, description st
 	sur := func(s lipgloss.Style) lipgloss.Style { return s.Background(fond.GetBackground()) }
 	esp := func(n int) string { return fond.Render(strings.Repeat(" ", max(n, 0))) }
 
-	left := marque + esp(1) + sur(couleur(it.Badge)).Render(glyph) + esp(2) + nom.Render(name)
+	left := marque + esp(1) + sur(couleur(it.Badge)).Render(glyph) + esp(2) + f.nom(it.Name, name, nom)
 	right := ""
 	if version != "" {
 		right = ver.Render(version)
@@ -366,6 +369,33 @@ func (f Frame) renderRow(it complete.Item, selected, avecPM bool, description st
 		}
 	}
 	return left + esp(gap) + texte + right + esp(2)
+}
+
+// nom rend un nom — `affiche`, qui peut être coupé — en faisant ressortir la partie trouvée :
+// en gras, et à la couleur d'accent. Le reste du nom n'est alors jamais en gras, y compris sur
+// la ligne courante au focus : le gras doit y suffire, là où la couleur manque.
+func (f Frame) nom(entier, affiche string, style lipgloss.Style) string {
+	debut, fin := 0, 0
+	if f.Trouve != nil {
+		debut, fin = f.Trouve(entier)
+	}
+	garde := len(affiche)
+	if affiche != entier {
+		garde = len(strings.TrimSuffix(affiche, "…"))
+	}
+	if fin = min(fin, garde); debut >= fin {
+		return style.Render(affiche)
+	}
+	reste := style.Bold(false)
+	out := ""
+	if debut > 0 {
+		out = reste.Render(affiche[:debut])
+	}
+	out += style.Bold(true).Foreground(accentLettres).Render(affiche[debut:fin])
+	if fin < len(affiche) {
+		out += reste.Render(affiche[fin:])
+	}
+	return out
 }
 
 // descriptionMin est la place, en colonnes, en dessous de laquelle une description ne dirait

@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"gitlab.yg-devworks.com/yves/jigger/internal/complete"
 )
 
 // Ligne est ce que la liste sait manipuler : une clé sur laquelle filtrer, et des
@@ -279,6 +281,14 @@ func (l *Liste) Visibles() ([]Ligne, int) {
 	debut := min(max(l.offset, 0), len(l.filtrees)-1)
 	fin := min(debut+l.hauteur, len(l.filtrees))
 	return l.filtrees[debut:fin], l.curseur - debut
+}
+
+// Trouve rend la partie d'une clé que la saisie a trouvée, en octets ; vide sans saisie, ou
+// quand le motif ne compile pas.
+func (l *Liste) Trouve(cle string) (debut, fin int) {
+	f := complete.NouveauFiltre(strings.TrimSpace(l.motif), l.mode == FiltreRegex)
+	f.Partout = l.mode == FiltreSousChaine
+	return f.Trouve(cle)
 }
 
 // Accesseurs de lecture, pour les rendus et les tests.

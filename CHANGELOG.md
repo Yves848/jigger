@@ -23,6 +23,12 @@ shouts less, and it stays readable in terminals that only speak 16 colors.
   under PowerShell. As soon as one name starts with the word, nothing changes. In a shell
   that is still running the plugin of the previous version, the popup answers as before.
   (#220)
+- **The letters you typed stand out in each name**, in bold and in the accent color, in the
+  popup and in the full-screen picker. With the regex filter, it is the part the pattern
+  matched. On the current row the rest of the name is no longer bold, so that bold keeps
+  telling the two apart. With `JIGGER_THEME=terminal` and in 16 colors, bold comes alone:
+  measured on the usual light palettes, cyan letters have a contrast of 2 to 3.3 on their
+  background. (#221)
 - **The current row says what the package is.** Its description takes the empty space to the
   right of the name, in the popup and in the full-screen picker, and gives way first: the
   name, the version and the size of the frame do not change. Homebrew descriptions come from

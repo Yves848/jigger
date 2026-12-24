@@ -24,17 +24,23 @@ import (
 // couleur par défaut, et des index de sens (3 jaune, 5 magenta, 2 vert, 6 cyan). Un index
 // vide ("") ne pose aucune couleur.
 var (
-	accent    = lipgloss.CompleteColor{TrueColor: "#2DD4BF", ANSI256: "43", ANSI: "6"}  // teal : bordure au focus, ligne courante
-	accentBas = lipgloss.CompleteColor{TrueColor: "#0F766E", ANSI256: "30", ANSI: "6"}  // teal éteint : bordure au repos
-	ink       = lipgloss.CompleteColor{TrueColor: "#EAFBF7", ANSI256: "195", ANSI: ""}  // texte clair (touches, nom courant)
-	fg        = lipgloss.CompleteColor{TrueColor: "#CBD2DE", ANSI256: "188", ANSI: ""}  // texte normal
-	muted     = lipgloss.CompleteColor{TrueColor: "#7C8598", ANSI256: "102", ANSI: ""}  // secondaire (cf. estompe)
-	amber     = lipgloss.CompleteColor{TrueColor: "#F5B841", ANSI256: "215", ANSI: "3"} // formula ◆
-	violet    = lipgloss.CompleteColor{TrueColor: "#B79BFF", ANSI256: "141", ANSI: "5"} // cask ▣
-	green     = lipgloss.CompleteColor{TrueColor: "#4ADE80", ANSI256: "78", ANSI: "2"}  // installé
-	panelBg   = lipgloss.CompleteColor{TrueColor: "#0C131F", ANSI256: "233", ANSI: ""}
-	sepCl     = lipgloss.CompleteColor{TrueColor: "#26374C", ANSI256: "236", ANSI: ""} // bande de la ligne courante au repos
-	bandeVive = lipgloss.CompleteColor{TrueColor: "#134E4A", ANSI256: "236", ANSI: ""} // bande de la ligne courante au focus
+	accent = lipgloss.CompleteColor{TrueColor: "#2DD4BF", ANSI256: "43", ANSI: "6"} // teal : bordure au focus, ligne courante
+	// L'accent, pour des lettres : la partie trouvée d'un nom. Pas de cyan en 16 couleurs, ni
+	// donc sous le thème « terminal » : sur les fonds clairs courants (xterm, GNOME, macOS,
+	// Solarized, Latte…) il ne fait que 2 à 3,3:1, et moins encore là où le terminal éclaircit
+	// ce qui est en gras. Le gras y dit seul la partie trouvée. En 24 bits et en 256 couleurs,
+	// il fait au moins 5:1 sur le panneau et sur les deux bandes.
+	accentLettres = lipgloss.CompleteColor{TrueColor: "#2DD4BF", ANSI256: "43", ANSI: ""}
+	accentBas     = lipgloss.CompleteColor{TrueColor: "#0F766E", ANSI256: "30", ANSI: "6"}  // teal éteint : bordure au repos
+	ink           = lipgloss.CompleteColor{TrueColor: "#EAFBF7", ANSI256: "195", ANSI: ""}  // texte clair (touches, nom courant)
+	fg            = lipgloss.CompleteColor{TrueColor: "#CBD2DE", ANSI256: "188", ANSI: ""}  // texte normal
+	muted         = lipgloss.CompleteColor{TrueColor: "#7C8598", ANSI256: "102", ANSI: ""}  // secondaire (cf. estompe)
+	amber         = lipgloss.CompleteColor{TrueColor: "#F5B841", ANSI256: "215", ANSI: "3"} // formula ◆
+	violet        = lipgloss.CompleteColor{TrueColor: "#B79BFF", ANSI256: "141", ANSI: "5"} // cask ▣
+	green         = lipgloss.CompleteColor{TrueColor: "#4ADE80", ANSI256: "78", ANSI: "2"}  // installé
+	panelBg       = lipgloss.CompleteColor{TrueColor: "#0C131F", ANSI256: "233", ANSI: ""}
+	sepCl         = lipgloss.CompleteColor{TrueColor: "#26374C", ANSI256: "236", ANSI: ""} // bande de la ligne courante au repos
+	bandeVive     = lipgloss.CompleteColor{TrueColor: "#134E4A", ANSI256: "236", ANSI: ""} // bande de la ligne courante au focus
 )
 
 // Largeur intérieure fixe : chaque ligne est complétée à cette largeur.
@@ -107,6 +113,9 @@ type Model struct {
 	// decrire dit ce qu'est un candidat. Demandé pour la ligne courante seulement.
 	decrire func(complete.Item) string
 
+	// trouve dit ce que le mot de la ligne avait trouvé dans un nom, tant que rien n'est saisi.
+	trouve func(nom string) (debut, fin int)
+
 	Chosen  *complete.Item // sélection (nil si annulé)
 	Execute bool           // ↩ : la commande est à exécuter
 
@@ -140,6 +149,7 @@ func New(title string, res complete.Result) Model {
 		executable: res.Executable,
 		input:      ti,
 		decrire:    res.Description,
+		trouve:     res.Trouve,
 	}
 	m.liste.exactPremier = true
 	m.sync()
@@ -288,6 +298,11 @@ func (m Model) View() string {
 		description = m.decrire(m.filtered[m.cursor])
 	}
 
+	trouve := m.trouve
+	if strings.TrimSpace(m.input.Value()) != "" {
+		trouve = m.liste.Trouve
+	}
+
 	return Frame{
 		Title:      m.title,
 		Items:      m.filtered,
@@ -298,6 +313,7 @@ func (m Model) View() string {
 		Keys:       keys,
 		Focused:    true, // le sélecteur plein écran possède le clavier, par construction
 
+		Trouve:      trouve,
 		Description: description,
 	}.Render()
 }

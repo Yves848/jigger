@@ -339,6 +339,10 @@ Cinq choses à savoir, qui font l'essentiel du confort :
   l'AUR — sans quoi `yay -S rustup` s'arrêterait pour demander lequel, au milieu de ce que
   jigger vient d'insérer —, guillemets autour d'un identifiant winget à espaces.
 
+Dans chaque nom, la partie qui répond à ce que tu as tapé ressort en gras et en teal : le
+plus souvent le début du nom, la partie trouvée dans une liste `contient` ou en regex. En 16
+couleurs et avec `JIGGER_THEME=terminal`, le gras le dit seul.
+
 Les badges devant les noms distinguent les deux natures de paquets : ◆ pour le cas
 ordinaire (formula, paquet de dépôt sous pacman et yay, catalogue winget, bucket `main`),
 ▣ pour l'autre (cask, paquet AUR, application hors catalogue, bucket tiers).

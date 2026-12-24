@@ -59,6 +59,9 @@ type Result struct {
 	// le cadre annonçait « pacman -rns », qui n'est pas une commande pacman valide.
 	subBrut string
 
+	// filtre est ce qui a retenu les candidats (cf. Trouve).
+	filtre Filtre
+
 	mgr pm.Manager
 	cat *pm.Catalog
 
@@ -87,6 +90,9 @@ func (r Result) InsertItem(it Item) string {
 	}
 	return mgr.Insert(cat, r.Sub, r.Prefix, it.Name)
 }
+
+// Trouve rend la partie d'un nom que le mot de la ligne a trouvée, en octets.
+func (r Result) Trouve(nom string) (debut, fin int) { return r.filtre.Trouve(nom) }
 
 // Description dit ce qu'est un candidat, si son gestionnaire le sait. Une sous-commande et
 // une option n'en ont pas : seuls les noms d'un catalogue se demandent.
@@ -251,6 +257,7 @@ func completeFacade(line string, dispo []pm.Manager, charger func(pm.Manager, pm
 	res := Result{
 		Prefix: prefix, Word: word, Cmd: "jigger",
 		mgrsParPM: indexParPM(dispo), catsParPM: map[string]*pm.Catalog{},
+		filtre: NouveauFiltre(word, false), // les verbes se cherchent toujours par leur début
 	}
 	lw := strings.ToLower(word)
 	filtre := o.filtre(word)
@@ -295,7 +302,7 @@ func completeFacade(line string, dispo []pm.Manager, charger func(pm.Manager, pm
 		}
 	}
 
-	res.Executable, res.Catalogue, res.Partout = true, true, o.partout
+	res.Executable, res.Catalogue, res.Partout, res.filtre = true, true, o.partout, filtre
 	seulInstalles := true
 	for _, m := range dispo {
 		b, ok := m.(pm.Bindings)
@@ -407,6 +414,7 @@ func completeWith(line string, m pm.Manager, charger func(pm.Recherche) *pm.Cata
 		// Un fournisseur sans verbes n'a pas de pm.Bindings : rien à exécuter. Le
 		// sélecteur plein écran doit insérer, pas lancer.
 		Executable: isPackage && !sansVerbes, mgr: m,
+		filtre: NouveauFiltre(word, false), // sous-commandes et options se cherchent par leur début
 	}
 	lw := strings.ToLower(word)
 	filtre := o.filtre(word)
@@ -437,7 +445,7 @@ func completeWith(line string, m pm.Manager, charger func(pm.Recherche) *pm.Cata
 			res.Silencieux = true
 		}
 	default: // paquet
-		res.Catalogue, res.Partout = true, o.partout
+		res.Catalogue, res.Partout, res.filtre = true, o.partout, filtre
 		v := vivier{filtre: filtre, seulInstalles: m.InstalledOnly(sub)}
 		v.reduire(m, sub, o.tout)
 		cat := charger(v.recherche())

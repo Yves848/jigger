@@ -67,6 +67,23 @@ func (f Filtre) Correspond(nom string) bool {
 	}
 }
 
+// Trouve rend la partie du nom que le filtre a reconnue, en octets ; vide s'il n'y en a pas.
+func (f Filtre) Trouve(nom string) (debut, fin int) {
+	if f.Vide || !f.Correspond(nom) {
+		return 0, 0
+	}
+	if f.re != nil {
+		partie := f.re.FindStringIndex(nom)
+		return partie[0], partie[1]
+	}
+	bas := strings.ToLower(nom)
+	if len(bas) != len(nom) {
+		return 0, 0 // une lettre change de taille avec sa casse : les positions ne valent plus
+	}
+	debut = strings.Index(bas, f.mot)
+	return debut, debut + len(f.mot)
+}
+
 // recherche dit à un gestionnaire quelle partie de son catalogue ce filtre regardera. Un
 // préfixe s'y trouve directement ; une expression rationnelle oblige à voir chaque nom.
 func (f Filtre) recherche(seulInstalles bool) pm.Recherche {

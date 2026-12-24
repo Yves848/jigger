@@ -597,6 +597,7 @@ func runRender(args []string) int {
 		Items:   res.Items,
 		Rows:    *rows,
 		Focused: *focus,
+		Trouve:  res.Trouve,
 		// Quatre pastilles, contre trois avant : ⏎ pose le candidat *et* exécute, ce que
 		// ⇥ ne fait pas — deux gestes distincts, donc deux libellés, et le même
 		// vocabulaire que le sélecteur plein écran. Les quatre tiennent dans la largeur
