@@ -168,6 +168,12 @@ encore été choisi, et la ligne part telle quelle. `brew uninstall ␣⏎` (␣
 désinstallait le premier paquet installé par ordre alphabétique ; `brew upgrade ␣⏎` ne
 mettait plus à jour que celui-là. `↓` puis `⏎`, ou `⇥`, prennent toujours le candidat courant.
 
+**Coller n'est pas taper** : un texte collé n'ouvre pas le popup, ni pendant qu'il arrive ni
+une fois posé, et `⏎` l'exécute exactement tel que collé. La première touche qui modifie la
+ligne rend le popup, et `⇥` aussi. Dans un terminal qui ne balise pas les collages, et
+toujours sous PowerShell, jigger en reconnaît un à sa vitesse : un collage de quelques
+caractères peut encore passer pour une frappe.
+
 Tant que le popup n'a pas le clavier, `↑` et `↓` sont **l'historique du shell**, popup
 ouvert ou non : ouvrir une liste de candidats ne coûte pas l'accès à la commande
 précédente. Ce qu'elles feront se lit dans le cadre — pied `↓ parcourir` et ligne

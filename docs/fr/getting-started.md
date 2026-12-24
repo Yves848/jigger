@@ -306,13 +306,18 @@ distingue. ◆ est un paquet de dépôt — avec sa version, et le ● qui dit q
 | `^G` | ferme le popup pour la ligne en cours (`⇥` le rouvre) |
 | `^R` | bascule le filtre entre texte brut et expression rationnelle. Le titre du cadre affiche `[regex]` tant que c'est actif, et la touche retourne à la recherche inverse du shell dès que le popup n'est pas là. Sous PowerShell, un profil qui lie `^R` après l'import la reprend — cf. § 3 |
 
-Trois choses à savoir, qui font l'essentiel du confort :
+Quatre choses à savoir, qui font l'essentiel du confort :
 
 - **`⏎` complète, puis exécute — dans la même frappe.** `winget li ⏎` lance
   `winget list` : c'est `⇥` qu'on n'a plus à taper, et cela vaut à tous les niveaux —
   verbe, sous-verbe, option, nom de paquet. Presser `⏎`, c'est dire « pars » : la ligne
   part, complétée si un candidat était désigné, telle quelle sinon. `^G` ferme le popup
   pour la ligne en cours si tu veux exécuter exactement ce que tu as tapé.
+- **Coller n'est pas taper.** Un texte collé n'ouvre pas le popup, et `⏎` l'exécute
+  exactement tel que collé. La première touche qui modifie la ligne rend le popup, et `⇥`
+  aussi. Là où le terminal ne balise pas les collages, et toujours sous PowerShell, un
+  collage se reconnaît à sa vitesse : celui de quelques caractères peut encore passer pour
+  une frappe.
 - **Les flèches restent ton historique** tant que le popup n'a pas le clavier — popup
   ouvert ou non. Le cadre le montre : ligne courante et bordure allumées et pied
   `↑↓ naviguer` quand il a le focus, au repos et `↓ parcourir` quand il ne l'a pas.

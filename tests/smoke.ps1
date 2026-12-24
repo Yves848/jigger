@@ -238,6 +238,38 @@ $redessin = & $jigger {
 }
 check 'sans console, il ne lève pas' $redessin $false
 
+section 'un collage n''est pas une frappe (#208)'
+# PSReadLine reçoit un texte collé touche par touche : seuls le nombre de touches qui
+# attendent et leur cadence le distinguent de quelqu'un qui tape. Le popup lui-même, à
+# l'écran, est l'affaire de tests/pty.ps1.
+$collage = & $jigger {
+    function jouer([object[]]$Caracteres) {
+        $script:Colle = $null; $script:Rafale = $false; $script:Rapides = 0
+        ($Caracteres | ForEach-Object {
+            $pris = Step-JiggerPaste $_[0] $_[1]
+            if ($pris) { $script:Colle = 'x' } else { $script:Colle = $null }
+            if ($pris) { 'c' } else { '.' }
+        }) -join ''
+    }
+    @{
+        frappe   = jouer @(@(0, 900), @(0, 120), @(0, 90), @(0, 110), @(0, 100))
+        avance   = jouer @(@(0, 900), @(1, 120), @(2, 60), @(1, 60), @(0, 60))
+        lente    = jouer @(@(1, 150), @(1, 150), @(1, 150), @(1, 150), @(1, 150), @(1, 150))
+        file     = jouer @(@(7, 900), @(6, 2), @(5, 2), @(1, 2), @(0, 2))
+        cadence  = jouer @(@(1, 900), @(1, 2), @(1, 2), @(1, 2), @(1, 2), @(1, 2), @(0, 2))
+        morceaux = jouer @(@(7, 900), @(0, 2), @(1, 20), @(0, 2), @(0, 150))
+        fini     = jouer @(@(7, 900), @(6, 2), @(0, 400))
+    }
+    Reset-JiggerLine
+}
+check 'une frappe reste une frappe'               $collage.frappe   '.....'
+check 'deux touches d''avance aussi'              $collage.avance   '.....'
+check 'une machine lente aussi'                   $collage.lente    '......'
+check 'une file pleine est un collage'            $collage.file     'ccccc'
+check 'sans la file, la cadence suffit'           $collage.cadence  '....ccc'
+check 'un collage en morceaux reste un collage'   $collage.morceaux 'cccc.'
+check 'un collage interrompu ne prend pas la frappe suivante' $collage.fini 'cc.'
+
 section 'le focus décide qui prend les flèches'
 # La règle : ↓ fait entrer dans la liste, ↑ en ressort et rend l'historique. Hors focus,
 # les deux flèches ne sont pas prises — c'est ce que dit `pris=$false`.

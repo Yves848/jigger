@@ -227,6 +227,23 @@ check 'le cadre suit la ligne'   $apresU '╭' $false
 check 'la ligne est bien vidée'  $apresU 'winget ins' $false
 Remove-Item -Force $rcRedessin -ErrorAction SilentlyContinue
 
+Write-Host "`n→ un collage n'ouvre pas le popup, la frappe suivante si (#208)"
+function coller([string]$Avant, [string]$Colle, [string]$Apres = '') {
+    $out = & $harnais -rc $rc -rows 16 -cols 66 -keys ('\r\r\r\r' + $Avant) -paste $Colle -then $Apres `
+        -settle 3s -pause 250ms -last 1500ms -screen 2>$null
+    return ($out -join "`n")
+}
+$e = coller '' 'winget install Git.Git'
+check 'aucun cadre'              $e '╭' $false
+check 'la ligne est entière'     $e 'PS> winget install Git.Git'
+$e = coller 'winget ' 'install Git.Git'
+check 'cadre ouvert : il se ferme' $e '╭' $false
+check 'la ligne est entière'     $e 'PS> winget install Git.Git'
+$e = coller '' 'winget insta' 'l'
+check 'le cadre à la frappe'     $e '╭─ winget'
+$e = coller '' 'winget insta' '\t'
+check '⇥ ouvre le cadre'         $e '╭─ winget'
+
 Write-Host "`n→ ^C efface le cadre avant de rendre la ligne"
 $e = ecran 'winget ins\x03'
 check 'cadre effacé'           $e '╭' $false
