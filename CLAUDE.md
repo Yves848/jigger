@@ -110,5 +110,5 @@ Détail dans `.claude/forge.md` — à lire avant tout geste de release. L'essen
 ## Déploiement pour test
 
 Après chaque changement, déployer une version à éprouver sans le demander : macOS en local
-(`make install`) ; le conteneur Arch `192.168.50.18` pour pacman ; la VM Windows pour
+(`make install`) ; le conteneur Arch du homelab pour pacman ; la VM Windows pour
 scoop/winget. Dire en une ligne comment l'essayer.
