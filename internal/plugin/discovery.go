@@ -344,47 +344,34 @@ func (m *PluginManager) surCettePlateforme() bool {
 
 // Veiller : cf. pm.Veilleur.
 func (m *PluginManager) Veiller() {
-	if !pm.Frais(m.cle+"-catalog", ttlCatalogue) || !pm.Frais(m.cle+"-installed", ttlCatalogue) {
+	if !pm.IndexAJour(m.cle+"-index", pm.Source{Fichier: m.cle + "-catalog", TTL: ttlCatalogue}) ||
+		!pm.Frais(m.cle+"-installed", ttlCatalogue) {
 		pm.TriggerWarm()
 	}
 }
 
-// Load construit le catalogue à partir des seuls fichiers de cache. Cet appel est dans le
-// chemin du rendu : il ne lance rien.
-func (m *PluginManager) Load() *pm.Catalog {
-	cat := pm.NewCatalog()
+// Load rend le catalogue entier.
+func (m *PluginManager) Load() *pm.Catalog { return m.Chercher(pm.Recherche{}) }
 
+// Chercher rend la partie du catalogue que demande une frappe, à partir des seuls fichiers
+// de cache. Cet appel est dans le chemin du rendu : il ne lance rien.
+func (m *PluginManager) Chercher(r pm.Recherche) *pm.Catalog {
 	m.Veiller()
-	catalogue, _ := pm.Cached(m.cle+"-catalog", ttlCatalogue)
-	installes, _ := pm.Cached(m.cle+"-installed", ttlCatalogue)
-
-	// Catalogue : « nom<TAB>badge ».
-	for _, ligne := range catalogue {
-		nom, badge, _ := strings.Cut(ligne, "\t")
-		if nom == "" {
-			continue
-		}
-		cat.Add(nom, badge)
+	index, ok := pm.LireIndex(m.cle+"-index", r)
+	if !ok {
+		// Le cache d'une version d'avant : les mêmes lignes « nom<TAB>badge », non triées.
+		lignes, _ := pm.Cached(m.cle+"-catalog", ttlCatalogue)
+		index = pm.NouvelIndex(lignes)
 	}
 
 	// Installés : « nom<TAB>badge<TAB>version<TAB>source ».
-	for _, ligne := range installes {
-		champs := strings.Split(ligne, "\t")
-		if champs[0] == "" {
-			continue
-		}
-		badge, version := "", ""
-		if len(champs) > 1 {
-			badge = champs[1]
-		}
-		if len(champs) > 2 {
-			version = champs[2]
-		}
-		cat.MarkInstalled(champs[0], version, badge)
+	lignes, _ := pm.Cached(m.cle+"-installed", ttlCatalogue)
+	installes := make([]pm.Installe, 0, len(lignes))
+	for _, ligne := range lignes {
+		champs := strings.SplitN(ligne+"\t\t", "\t", 4)
+		installes = append(installes, pm.Installe{Nom: champs[0], Badge: champs[1], Version: champs[2]})
 	}
-
-	cat.Sort()
-	return cat
+	return index.Catalogue(r, installes)
 }
 
 // Insert rend le nom tel quel : un plugin tiers n'a pas le pouvoir de réécrire la ligne
@@ -414,7 +401,8 @@ func (m *PluginManager) Warm(scope pm.Scope) error {
 	return errIns
 }
 
-// warmCatalog rejoue la commande `warmup.catalog` et range son JSON en « nom<TAB>badge ».
+// warmCatalog rejoue la commande `warmup.catalog` et range son JSON en « nom<TAB>badge »,
+// tel quel puis trié pour la recherche (ADR-0013).
 func (m *PluginManager) warmCatalog() error {
 	out, err := m.warmup("catalog")
 	if err != nil || out == nil {
@@ -431,9 +419,12 @@ func (m *PluginManager) warmCatalog() error {
 
 	lignes := make([]string, 0, len(catalogue.Names))
 	for _, n := range catalogue.Names {
-		lignes = append(lignes, n+"\t"+catalogue.Badges[n])
+		lignes = append(lignes, pm.LigneIndex(n, catalogue.Badges[n], ""))
 	}
-	return pm.Store(m.cle+"-catalog", lignes)
+	if err := pm.Store(m.cle+"-catalog", lignes); err != nil {
+		return err
+	}
+	return pm.StoreTrie(m.cle+"-index", lignes)
 }
 
 // warmInstalled rejoue `warmup.installed` et range son JSON en

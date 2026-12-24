@@ -70,6 +70,9 @@ func (Manager) Available() bool { return filepath.IsAbs(Path()) }
 
 func (Manager) Load() *pm.Catalog { return Load() }
 
+// Chercher : cf. pm.Chercheur.
+func (Manager) Chercher(r pm.Recherche) *pm.Catalog { return Chercher(r) }
+
 // Veiller : cf. pm.Veilleur.
 func (Manager) Veiller() { veiller() }
 
@@ -109,10 +112,13 @@ func (Manager) Warm(scope pm.Scope) error {
 	if scope == pm.ScopeAll {
 		ttl = 0
 	}
-	cachedLines("formulae", ttl, "formulae")
-	cachedLines("casks", ttl, "casks")
+	formulae := cachedLines("formulae", ttl, "formulae")
+	casks := cachedLines("casks", ttl, "casks")
 	warmInstalled()
-	return nil
+	if len(formulae)+len(casks) == 0 {
+		return nil // brew n'a rien dit : un index vide passerait pour un catalogue à jour
+	}
+	return pm.StoreTrie(ficIndex, fusionner(formulae, casks))
 }
 
 // Le gestionnaire déclare ses réglages : l'écran de configuration en dérive sa mise en

@@ -51,7 +51,9 @@ Deux contrats distincts, volontairement indépendants (ADR-0002) :
 
 - **`pm.Manager`** (`internal/pm`) — *observation* : `Subcommands`, `Options`, `InstalledOnly`,
   `Load`, `Insert`, `Warm`. Il ne fait que répondre à des questions. Implémenté par
-  `internal/{brew,winget,scoop,pacman,ssh}`.
+  `internal/{brew,winget,scoop,pacman,ssh}`. La complétion n'appelle pas `Load` mais
+  `pm.Chercher`, qui rend un catalogue **partiel**, cherché dans un fichier trié (ADR-0013) :
+  un tri faux y ferait disparaître des candidats, seul `pm.StoreTrie` écrit ces fichiers.
 - **`pm.Bindings`** — *action* : table déclarative `verbe → Binding{Native|Build|Direct}`, et un
   moteur unique (`internal/facade`) qui construit l'argv, exécute et normalise. Ajouter un
   verbe = ajouter une ligne à la table du gestionnaire (`verbs.go`), pas du code par verbe.
@@ -82,7 +84,7 @@ cadre (ADR-0006) — pas de boîte vide qui clignote quand `~/.ssh/config` n'exi
 ## Documentation
 
 Tout vit sous `docs/` **dans ce dépôt** (le coffre Obsidian y accède par lien symbolique —
-n'écrire jamais dans le coffre) : `adr/` (12 décisions, à lire avant de toucher un contrat),
+n'écrire jamais dans le coffre) : `adr/` (13 décisions, à lire avant de toucher un contrat),
 `plans/`, `specs/` (pas `docs/superpowers/`), `historique/AAAA-MM-JJ.md` (journal, skill
 `historiser`), `architecture/`, `fr/` (versions françaises des guides). README et guides sont
 bilingues ; les bannières « jigger X.Y.Z » (README ×2, guides ×2, site ×2) suivent `var version`

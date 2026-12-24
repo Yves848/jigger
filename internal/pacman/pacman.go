@@ -149,6 +149,9 @@ func Path(cmd string) string {
 
 func (m Manager) Load() *pm.Catalog { return Charger(m.cmd) }
 
+// Chercher : cf. pm.Chercheur.
+func (m Manager) Chercher(r pm.Recherche) *pm.Catalog { return Chercher(m.cmd, r) }
+
 // Veiller : cf. pm.Veilleur.
 func (m Manager) Veiller() { veiller(m.cmd) }
 
@@ -198,7 +201,10 @@ func (m Manager) Warm(scope pm.Scope) error {
 	if m.cmd == "yay" {
 		aur = cachedLines(cacheAUR, ttlAUR, "yay", "-Slq", "aur")
 	}
-	return pm.Store(fichierCatalogue(m.cmd), Fusionner(sync, aur))
+	if len(sync)+len(aur) == 0 {
+		return nil // rien n'a répondu : un index vide passerait pour un catalogue à jour
+	}
+	return pm.StoreTrie(fichierCatalogue(m.cmd), Fusionner(sync, aur))
 }
 
 func durees() (depots, aur time.Duration) {

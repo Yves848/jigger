@@ -118,8 +118,11 @@ func CompleteAvec(line string, regex bool) Result {
 // sous-commandes, `brew install --⇥` des options, et ni les unes ni les autres ne s'y
 // trouvent. Le lire quand même coûtait de 18 à 70 ms par frappe (#214). Son âge, lui, reste
 // surveillé (pm.Veiller) : Load ne sert pas qu'à lire, il demande aussi le réchauffement.
+//
+// Et quand un catalogue est chargé, c'est la partie que le mot désigne (pm.Chercher,
+// ADR-0013) : `yay -S fire` n'a que faire des 147 000 autres noms.
 func completerNatif(line string, m pm.Manager, regex bool) Result {
-	res := completeWith(line, m, m.Load, regex)
+	res := completeWith(line, m, func(r pm.Recherche) *pm.Catalog { return pm.Chercher(m, r) }, regex)
 	if res.cat == nil {
 		pm.Veiller(m)
 	}
@@ -127,7 +130,7 @@ func completerNatif(line string, m pm.Manager, regex bool) Result {
 }
 
 func completerFacade(line string, dispo []pm.Manager, regex bool) Result {
-	res := completeFacade(line, dispo, func(m pm.Manager) *pm.Catalog { return m.Load() }, regex)
+	res := completeFacade(line, dispo, pm.Chercher, regex)
 	for _, m := range dispo {
 		if res.catsParPM[m.Cmd()] == nil {
 			pm.Veiller(m)
@@ -143,12 +146,12 @@ func completerFacade(line string, dispo []pm.Manager, regex bool) Result {
 // compte : concaténer trois catalogues — 14 401 noms rien que pour winget — puis balayer
 // coûterait le budget de la frappe (cf. spec §5).
 func CompleteFacade(line string, dispo []pm.Manager, cats map[string]*pm.Catalog) Result {
-	return completeFacade(line, dispo, func(m pm.Manager) *pm.Catalog { return cats[m.Cmd()] }, false)
+	return completeFacade(line, dispo, func(m pm.Manager, _ pm.Recherche) *pm.Catalog { return cats[m.Cmd()] }, false)
 }
 
 // completeFacade reçoit de quoi charger un catalogue, pas les catalogues : elle seule sait,
-// une fois la ligne lue, si un gestionnaire en a besoin.
-func completeFacade(line string, dispo []pm.Manager, charger func(pm.Manager) *pm.Catalog, regex bool) Result {
+// une fois la ligne lue, si un gestionnaire en a besoin, et de quelle partie.
+func completeFacade(line string, dispo []pm.Manager, charger func(pm.Manager, pm.Recherche) *pm.Catalog, regex bool) Result {
 	var prefix, word string
 	if i := strings.LastIndex(line, " "); i < 0 {
 		word = line
@@ -218,13 +221,14 @@ func completeFacade(line string, dispo []pm.Manager, charger func(pm.Manager) *p
 		if !ok || liaison.Pool == pm.PoolAucun {
 			continue
 		}
-		cat := charger(m)
+		seulInstalles := liaison.Pool == pm.PoolInstalles
+		cat := charger(m, filtre.recherche(seulInstalles))
 		if cat == nil {
 			continue
 		}
 		res.catsParPM[m.Cmd()] = cat
 		vivier := cat.Names
-		if liaison.Pool == pm.PoolInstalles {
+		if seulInstalles {
 			vivier = cat.InstalledNames()
 		}
 		// Filtrer ici, chez le gestionnaire : c'est ce qui tient le budget.
@@ -260,13 +264,13 @@ func indexParPM(dispo []pm.Manager) map[string]pm.Manager {
 // CompleteWith est Complete sur un gestionnaire et un catalogue donnés (tests, et tout
 // appelant qui a déjà chargé le catalogue).
 func CompleteWith(line string, m pm.Manager, cat *pm.Catalog) Result {
-	return completeWith(line, m, func() *pm.Catalog { return cat }, false)
+	return completeWith(line, m, func(pm.Recherche) *pm.Catalog { return cat }, false)
 }
 
 // completeWith n'appelle `charger` que dans la branche des noms de paquets, et laisse
 // Result.cat vide ailleurs : InsertItem rend alors le nom tel quel, ce qu'une sous-commande
 // et une option attendent.
-func completeWith(line string, m pm.Manager, charger func() *pm.Catalog, regex bool) Result {
+func completeWith(line string, m pm.Manager, charger func(pm.Recherche) *pm.Catalog, regex bool) Result {
 	var prefix, word string
 	if i := strings.LastIndex(line, " "); i < 0 {
 		word = line
@@ -357,10 +361,11 @@ func completeWith(line string, m pm.Manager, charger func() *pm.Catalog, regex b
 		}
 	default: // paquet
 		res.Catalogue = true
-		cat := charger()
+		seulInstalles := m.InstalledOnly(sub)
+		cat := charger(filtre.recherche(seulInstalles))
 		res.cat = cat
 		pool := cat.Names
-		if m.InstalledOnly(sub) {
+		if seulInstalles {
 			pool = cat.InstalledNames()
 		}
 		for _, n := range pool {

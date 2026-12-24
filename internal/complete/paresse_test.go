@@ -3,6 +3,7 @@ package complete
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -108,13 +109,13 @@ func TestUnCatalogueNonChargeEstQuandMemeSurveille(t *testing.T) {
 		nom      string
 		m        pm.Manager
 		ligne    string
-		fichiers []string
+		fichiers []string // les listes, puis le catalogue trié qui en est tiré
 	}{
-		{"brew", brew.New(), "brew ", []string{"formulae", "casks"}},
-		{"yay", pacman.New("yay"), "yay ", []string{"yay-catalog"}},
-		{"pacman", pacman.New("pacman"), "pacman ", []string{"pacman-catalog"}},
-		{"winget", winget.New(), "winget ", []string{"winget-catalog", "winget-installed"}},
-		{"plugin", plug, "plug ", []string{"plugin-plug-catalog", "plugin-plug-installed"}},
+		{"brew", brew.New(), "brew ", []string{"formulae", "casks", "brew-index"}},
+		{"yay", pacman.New("yay"), "yay ", []string{"pacman-sync", "aur-names", "yay-index"}},
+		{"pacman", pacman.New("pacman"), "pacman ", []string{"pacman-sync", "pacman-index"}},
+		{"winget", winget.New(), "winget ", []string{"winget-installed", "winget-index"}},
+		{"plugin", plug, "plug ", []string{"plugin-plug-catalog", "plugin-plug-installed", "plugin-plug-index"}},
 	} {
 		t.Run(c.nom, func(t *testing.T) {
 			n := compterWarm(t)
@@ -122,7 +123,11 @@ func TestUnCatalogueNonChargeEstQuandMemeSurveille(t *testing.T) {
 				t.Helper()
 				os.Remove(filepath.Join(pm.CacheDir(), "warm.stamp"))
 				for _, f := range c.fichiers {
-					if err := pm.Store(f, []string{"un-nom"}); err != nil {
+					ecrire := pm.Store
+					if strings.HasSuffix(f, "-index") {
+						ecrire = pm.StoreTrie
+					}
+					if err := ecrire(f, []string{"un-nom"}); err != nil {
 						t.Fatal(err)
 					}
 					quand := time.Now().Add(-age)
@@ -148,6 +153,21 @@ func TestUnCatalogueNonChargeEstQuandMemeSurveille(t *testing.T) {
 			completerFacade("jg ", []pm.Manager{c.m}, false)
 			if *n != 2 {
 				t.Errorf("« jg », cache périmé : %d réchauffement(s) demandé(s), attendu 2", *n)
+			}
+
+			// Chaque fichier compte. Le catalogue trié, surtout : `warm` le réécrit même quand
+			// le gestionnaire n'a pas répondu, et sa seule date cacherait une liste périmée.
+			for i, f := range c.fichiers {
+				ecrire(0)
+				avant := *n
+				vieux := time.Now().Add(-48 * time.Hour)
+				if err := os.Chtimes(filepath.Join(pm.CacheDir(), f), vieux, vieux); err != nil {
+					t.Fatal(err)
+				}
+				completerNatif(c.ligne, c.m, false)
+				if *n != avant+1 {
+					t.Errorf("%s périmé, seul (%d) : aucun réchauffement demandé", f, i)
+				}
 			}
 		})
 	}

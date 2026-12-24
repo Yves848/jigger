@@ -28,8 +28,12 @@ const (
 	// une commande winget mutante.
 	ttlInstalles = 10 * time.Minute
 
-	ficCatalogue = "winget-catalog"
+	ficCatalogue = "winget-index" // trié, prêt à être cherché (ADR-0013)
 	ficInstalles = "winget-installed"
+
+	// ficAncien est la liste non triée des versions 0.22 et antérieures. Elle sert tant que
+	// le catalogue trié n'a pas été écrit : refaire celui-ci demande trois secondes à winget.
+	ficAncien = "winget-catalog"
 )
 
 // Manager implémente pm.Manager pour winget.
@@ -148,40 +152,52 @@ func (Manager) InstalledOnly(sub string) bool { return installedOnly[normalise(s
 
 // Veiller : cf. pm.Veilleur.
 func (Manager) Veiller() {
-	if !pm.Frais(ficCatalogue, ttlCatalogue()) || !pm.Frais(ficInstalles, ttlInstalles) {
+	if !catalogueFrais() || !pm.Frais(ficInstalles, ttlInstalles) {
 		pm.TriggerWarm()
 	}
 }
 
-// Load construit le catalogue à partir des deux fichiers de cache — et rien d'autre :
-// aucun appel à winget, qui coûterait des secondes à chaque frappe. Un cache périmé est
-// utilisé tel quel, et déclenche un réchauffement pour la frappe suivante.
-func (Manager) Load() *pm.Catalog {
-	Manager{}.Veiller()
-	cat := pm.NewCatalog()
+// catalogueFrais dit si le catalogue trié est lisible et assez jeune.
+func catalogueFrais() bool {
+	return pm.IndexAJour(ficCatalogue) && pm.Frais(ficCatalogue, ttlCatalogue())
+}
 
-	noms, _ := pm.Cached(ficCatalogue, ttlCatalogue())
-	for _, n := range noms {
-		cat.Add(n, pm.BadgeWinget)
+// Load rend le catalogue entier.
+func (m Manager) Load() *pm.Catalog { return m.Chercher(pm.Recherche{}) }
+
+// Chercher rend la partie du catalogue que demande une frappe, à partir des deux fichiers
+// de cache — et rien d'autre : aucun appel à winget, qui coûterait des secondes. Un cache
+// périmé est utilisé tel quel, et déclenche un réchauffement pour la frappe suivante.
+func (m Manager) Chercher(r pm.Recherche) *pm.Catalog {
+	m.Veiller()
+	index, ok := pm.LireIndex(ficCatalogue, r)
+	if !ok {
+		noms, _ := pm.Cached(ficAncien, ttlCatalogue())
+		index = pm.NouvelIndex(lignesCatalogue(noms))
 	}
 
-	installes, _ := pm.Cached(ficInstalles, ttlInstalles)
-	for _, l := range installes {
+	lignes, _ := pm.Cached(ficInstalles, ttlInstalles)
+	installes := make([]pm.Installe, 0, len(lignes))
+	for _, l := range lignes {
 		nom, version, _ := strings.Cut(l, "\t")
 		// Un paquet installé qui n'est pas au catalogue vient d'ailleurs (installeur
 		// classique, appli du Store) : winget sait le désinstaller, pas le mettre à jour.
-		badge := pm.BadgeOther
-		if _, connu := cat.Badges[nom]; connu {
-			badge = pm.BadgeWinget
-		}
-		cat.MarkInstalled(nom, version, badge)
+		installes = append(installes, pm.Installe{Nom: nom, Version: version, Badge: pm.BadgeOther})
 	}
 
-	cat.Sort()
-	if len(noms) == 0 {
+	cat := index.Catalogue(r, installes)
+	if index.Vide() {
 		cat.Note = i18n.T("popup.catalog_winget")
 	}
 	return cat
+}
+
+func lignesCatalogue(noms []string) []string {
+	lignes := make([]string, len(noms))
+	for i, n := range noms {
+		lignes[i] = pm.LigneIndex(n, pm.BadgeWinget, "")
+	}
+	return lignes
 }
 
 // Insert rend le texte à insérer. winget résout un identifiant exact avant toute
@@ -200,7 +216,7 @@ func (Manager) Insert(_ *pm.Catalog, _, _, name string) string {
 func (Manager) Warm(scope pm.Scope) error {
 	var echecs []error
 
-	if _, frais := pm.Cached(ficCatalogue, ttlCatalogue()); scope == pm.ScopeAll || (scope == pm.ScopeStale && !frais) {
+	if scope == pm.ScopeAll || (scope == pm.ScopeStale && !catalogueFrais()) {
 		// winget refuse de tout lister ; on interroge donc le point commun à tous les
 		// identifiants de sa source officielle : le point qui sépare l'éditeur du
 		// paquet (« Git.Git », « Microsoft.PowerShell »).
@@ -209,7 +225,7 @@ func (Manager) Warm(scope pm.Scope) error {
 		if err != nil {
 			echecs = append(echecs, err)
 		} else if ids := CatalogIDs(out); len(ids) > 0 {
-			if err := pm.Store(ficCatalogue, ids); err != nil {
+			if err := pm.StoreTrie(ficCatalogue, lignesCatalogue(ids)); err != nil {
 				echecs = append(echecs, err)
 			}
 		}

@@ -145,10 +145,10 @@ func assertLignes(t *testing.T, got, want []string) {
 	}
 }
 
-// Le format intermédiaire, celui que `warm` dépose et que la frappe relit. Les trois formes
-// de ligne y sont, et l'ordre est déjà celui du popup — Relire n'a plus rien à trier.
+// Ce que `warm` dépose : une ligne par nom, le dépôt avant l'AUR, et le nom qualifié pour
+// ceux que les deux portent.
 func TestFusionner(t *testing.T) {
-	lignes := Fusionner(
+	lignes := pm.Trier(Fusionner(
 		[]string{
 			"extra zsh 5.9.2-1",
 			"extra rustup 1.28.1-1",
@@ -156,24 +156,23 @@ func TestFusionner(t *testing.T) {
 			"multilib rustup 1.28.1-1", // même nom dans deux dépôts : le premier gagne
 		},
 		[]string{"rustup", "caffeine", "caffeine"}, // doublon dans la source AUR
-	)
+	))
 	want := []string{
-		"acl\tcore",
-		"caffeine",
-		"rustup\textra\t+", // les deux le portent
-		"zsh\textra",
+		"acl\tR",
+		"caffeine\tA",
+		"rustup\tR\textra/rustup", // les deux le portent
+		"zsh\tR",
 	}
 	assertLignes(t, lignes, want)
 }
 
 func TestFusionnerTriSansEgardALaCasse(t *testing.T) {
-	lignes := Fusionner([]string{"extra Zebra 1-1", "extra alpha 1-1"}, []string{"Beta"})
-	assertLignes(t, lignes, []string{"alpha\textra", "Beta", "Zebra\textra"})
+	lignes := pm.Trier(Fusionner([]string{"extra Zebra 1-1", "extra alpha 1-1"}, []string{"Beta"}))
+	assertLignes(t, lignes, []string{"alpha\tR", "Beta\tA", "Zebra\tR"})
 }
 
-// Relire ne déduplique pas — Fusionner l'a fait. Le contrat vaut d'être gardé : un nom qui
-// entrerait deux fois dans Names ferait un doublon visible dans le popup.
-func TestFusionnerPuisRelire(t *testing.T) {
+// Un nom qui entrerait deux fois dans Names ferait un doublon visible dans le popup.
+func TestFusionnerPuisLire(t *testing.T) {
 	cat := NewCatalog(
 		[]string{"extra rustup 1.28.1-1", "core acl 2.4.0-1"},
 		[]string{"rustup", "caffeine"},
@@ -191,13 +190,10 @@ func TestFusionnerPuisRelire(t *testing.T) {
 	}
 }
 
-// Un paquet installé que le catalogue ne connaît pas rouvre le tri : il doit se retrouver
-// à sa place, pas à la fin.
-func TestRelireInstalleInconnuResteTrie(t *testing.T) {
-	cat := Relire(
-		[]string{"acl\tcore", "zsh\textra"},
-		[]string{"mon-paquet 1.0-1"},
-	)
+// Un paquet installé que le catalogue ne connaît pas doit se retrouver à sa place, pas à la
+// fin.
+func TestInstalleInconnuResteTrie(t *testing.T) {
+	cat := NewCatalog([]string{"core acl 1-1", "extra zsh 1-1"}, nil, []string{"mon-paquet 1.0-1"})
 	assertLignes(t, cat.Names, []string{"acl", "mon-paquet", "zsh"})
 	if cat.Badge("mon-paquet") != pm.BadgeAUR {
 		t.Errorf("badge %q, attendu %q", cat.Badge("mon-paquet"), pm.BadgeAUR)

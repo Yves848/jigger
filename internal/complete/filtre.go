@@ -3,6 +3,8 @@ package complete
 import (
 	"regexp"
 	"strings"
+
+	"gitlab.yg-devworks.com/yves/jigger/internal/pm"
 )
 
 // Filtre décide si un **nom de paquet** correspond au mot en cours de saisie. Deux modes,
@@ -13,7 +15,8 @@ import (
 // gardent leur filtre par préfixe : ce sont des vocabulaires de quelques dizaines
 // d'entrées, où une expression rationnelle n'apprendrait rien et surprendrait.
 type Filtre struct {
-	mot    string         // mot saisi, déjà en minuscules
+	brut   string         // mot saisi, tel quel
+	mot    string         // le même, en minuscules
 	re     *regexp.Regexp // non nil en mode regex, si le motif compile
 	Regex  bool           // mode demandé
 	Vide   bool           // le mot est vide : tout correspond
@@ -25,7 +28,7 @@ type Filtre struct {
 // côté winget).
 func NouveauFiltre(mot string, regex bool) Filtre {
 	bas := strings.ToLower(mot)
-	f := Filtre{mot: bas, Regex: regex, Vide: bas == ""}
+	f := Filtre{brut: mot, mot: bas, Regex: regex, Vide: bas == ""}
 	if regex && !f.Vide {
 		// (?i) : la casse est ignorée, comme en mode préfixe. Basculer de mode ne doit
 		// pas changer discrètement la sensibilité à la casse.
@@ -56,4 +59,18 @@ func (f Filtre) Correspond(nom string) bool {
 	default:
 		return strings.HasPrefix(strings.ToLower(nom), f.mot)
 	}
+}
+
+// recherche dit à un gestionnaire quelle partie de son catalogue ce filtre regardera. Un
+// préfixe s'y trouve directement ; une expression rationnelle oblige à voir chaque nom.
+func (f Filtre) recherche(seulInstalles bool) pm.Recherche {
+	r := pm.Recherche{Installes: seulInstalles}
+	switch {
+	case f.Vide:
+	case f.Regex:
+		r.Garde = f.Correspond
+	default:
+		r.Debut = f.brut
+	}
+	return r
 }

@@ -38,6 +38,13 @@ shouts less, and it stays readable in terminals that only speak 16 colors.
   `jg ⇥`, 80 → 9 ms for `jg list`. A stale catalog is still refreshed in the background
   from these lines. The refresh now follows `brew_ttl` everywhere; the popup used to
   assume 24 hours. (#214)
+- **Typing a package name costs the same on a large catalog as on a small one.** `jigger
+  warm` now writes one sorted file per package manager, and each keystroke looks up the
+  names that start with the word instead of rebuilding the whole catalog. On the same
+  147,000 names, whole process: 64 → 5 ms for `yay -S fire`, 81 → 6 ms for `jg install
+  fire`, 23 → 5 ms for `brew install fire`. The candidates, their order and their marks do
+  not change. The first keystrokes after the update still use the files of the previous
+  version while the new ones are written. (#215)
 - **Title and keys live in the borders.** `╭─ brew install ──── 3/18 ─╮` on top,
   `╰─ ⇥ insert  ↩ execute  ↓ browse  ^G close ─╯` at the bottom. The header line, the
   blank line and the footer are gone: 8 candidates now take 10 lines instead of 13. Both

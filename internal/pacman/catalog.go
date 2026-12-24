@@ -14,15 +14,15 @@ import (
 //
 // Deux étages plutôt qu'un, et c'est **mesuré**. Les listes brutes — `pacman -Sl` et
 // `yay -Slq aur` — comptent ensemble 134 000 lignes ; les fusionner, les dédupliquer et
-// les trier coûtait 45 ms, à chaque frappe, parce que Charger est dans le chemin du rendu
+// les trier coûtait 45 ms, à chaque frappe, parce que Chercher est dans le chemin du rendu
 // (`jigger render` tourne dans le widget zle, en substitution de commande : ces
 // millisecondes-là sont de la latence de frappe). Le budget que le projet se donne est de
 // « quelques ms au plus » (cf. BenchmarkComplete).
 //
 // La fusion est donc faite **une fois par jour, au réchauffement**, et déposée dans un
-// fichier déjà trié que Charger n'a plus qu'à relire. C'est le même déplacement que celui
-// qui a sorti `brew list` du chemin du rendu : le travail n'a pas disparu, il a changé de
-// côté.
+// fichier trié où Chercher va droit aux noms voulus (ADR-0013). C'est le même déplacement
+// que celui qui a sorti `brew list` du chemin du rendu : le travail n'a pas disparu, il a
+// changé de côté.
 const (
 	cacheSync = "pacman-sync" // brut : sortie de `pacman -Sl`
 	cacheAUR  = "aur-names"   // brut : sortie de `yay -Slq aur`
@@ -30,26 +30,47 @@ const (
 
 // fichierCatalogue rend le cache fusionné d'un fournisseur. Deux fichiers distincts : le
 // catalogue de pacman ne contient QUE les dépôts, celui de yay y ajoute l'AUR.
-func fichierCatalogue(cmd string) string { return cmd + "-catalog" }
+func fichierCatalogue(cmd string) string { return cmd + "-index" }
 
 // DossierLocal est la base des paquets installés. Chaque entrée est un répertoire nommé
 // « <nom>-<pkgver>-<pkgrel> ».
 const DossierLocal = "/var/lib/pacman/local"
 
 func veiller(cmd string) {
-	if !pm.Frais(fichierCatalogue(cmd), ttlCatalogue(cmd)) {
+	depots, aur := durees()
+	sources := []pm.Source{{Fichier: cacheSync, TTL: depots}}
+	if cmd == "yay" {
+		sources = append(sources, pm.Source{Fichier: cacheAUR, TTL: aur})
+	}
+	if !pm.IndexAJour(fichierCatalogue(cmd), sources...) {
 		pm.TriggerWarm()
 	}
 }
 
-// Charger construit le catalogue d'un des deux fournisseurs, sans jamais lancer pacman :
-// un fichier de cache et un readdir. Un cache périmé est utilisé tel quel et déclenche un
-// réchauffement détaché, qui le refera pour la frappe suivante (même règle que brew).
-func Charger(cmd string) *pm.Catalog {
+// Charger rend le catalogue entier d'un des deux fournisseurs.
+func Charger(cmd string) *pm.Catalog { return Chercher(cmd, pm.Recherche{}) }
+
+// Chercher rend la partie du catalogue d'un des deux fournisseurs que demande une frappe,
+// sans jamais lancer pacman : un fichier de cache et un readdir. Un cache périmé est utilisé
+// tel quel et déclenche un réchauffement détaché, qui le refera pour la frappe suivante
+// (même règle que brew).
+func Chercher(cmd string, r pm.Recherche) *pm.Catalog {
 	veiller(cmd)
-	lignes, _ := pm.Cached(fichierCatalogue(cmd), ttlCatalogue(cmd))
-	cat := Relire(lignes, InstallesDe(DossierLocal))
-	if len(lignes) == 0 {
+	index, ok := pm.LireIndex(fichierCatalogue(cmd), r)
+	if !ok {
+		// Les listes brutes d'une version d'avant sont encore là : on les fusionne en
+		// mémoire, le temps que `warm` dépose le fichier trié.
+		depots, aurTTL := durees()
+		sync, _ := pm.Cached(cacheSync, depots)
+		var aur []string
+		if cmd == "yay" {
+			aur, _ = pm.Cached(cacheAUR, aurTTL)
+		}
+		index = pm.NouvelIndex(Fusionner(sync, aur))
+	}
+
+	cat := index.Catalogue(r, lireInstalles(InstallesDe(DossierLocal)))
+	if index.Vide() {
 		// Première utilisation : le réchauffement vient d'être lancé, mais il dure une
 		// seconde ou deux. Mieux vaut le dire que d'annoncer « aucun candidat ».
 		cat.Note = i18n.T("popup.catalog_pacman")
@@ -57,119 +78,49 @@ func Charger(cmd string) *pm.Catalog {
 	return cat
 }
 
-// Fusionner réunit les dépôts et l'AUR en un catalogue trié, dédupliqué, prêt à relire.
-// C'est le travail lent du module, et il est fait au réchauffement — jamais à la frappe.
+// Fusionner réunit les dépôts et l'AUR en lignes d'index, une par paquet. C'est le travail
+// lent du module, et il est fait au réchauffement — jamais à la frappe.
 //
-// Le format de sortie, une ligne par paquet :
-//
-//	firefox-nightly            un paquet de l'AUR
-//	zsh\textra                 un paquet de dépôt
-//	rustup\textra\t+           un paquet que les deux portent
-//
-// La troisième forme est celle qui compte : c'est elle qui permettra à Insert de
-// qualifier le nom (« extra/rustup ») et d'éviter que `yay -S rustup` n'ouvre son menu
-// « dépôt ou AUR ? » au milieu de ce que jigger vient d'insérer.
-//
-// L'ordre est celui de pm.Catalog.Sort — sans égard à la casse —, pour que Relire n'ait
-// plus rien à trier.
+// Un nom que les dépôts et l'AUR portent tous les deux reste une seule entrée, celle du
+// dépôt, et reçoit son nom qualifié (« extra/rustup ») : c'est ce qui permettra à Insert
+// d'éviter que `yay -S rustup` n'ouvre son menu « dépôt ou AUR ? » au milieu de ce que
+// jigger vient d'insérer.
 func Fusionner(sync, aur []string) []string {
-	depots := make(map[string]string, len(sync))
 	dansAUR := make(map[string]bool, len(aur))
-	ordre := make([]string, 0, len(sync)+len(aur))
+	for _, nom := range aur {
+		dansAUR[nom] = true
+	}
+	lignes := make([]string, 0, len(sync)+len(aur))
 
-	// Les dépôts d'abord : un nom que portent plusieurs dépôts garde le premier, comme
-	// pacman lui-même le résout par ordre de priorité.
+	// Les dépôts d'abord : de deux lignes au même nom, l'index garde la première — le dépôt
+	// avant l'AUR, et entre deux dépôts le premier, comme pacman lui-même les départage.
 	for _, ligne := range sync {
 		depot, nom, _ := CoupeSync(ligne)
 		if nom == "" {
 			continue
 		}
-		if _, vu := depots[nom]; vu {
-			continue
+		qualifie := ""
+		if dansAUR[nom] {
+			qualifie = depot + "/" + nom
 		}
-		depots[nom] = depot
-		ordre = append(ordre, nom)
+		lignes = append(lignes, pm.LigneIndex(nom, pm.BadgeRepo, qualifie))
 	}
-
 	for _, nom := range aur {
-		if nom == "" || dansAUR[nom] {
-			continue
-		}
-		dansAUR[nom] = true
-		if _, dansDepot := depots[nom]; dansDepot {
-			continue // déjà au catalogue, du côté du dépôt : on note seulement le partage
-		}
-		ordre = append(ordre, nom)
-	}
-
-	sort.Slice(ordre, func(i, j int) bool { return pm.LessFold(ordre[i], ordre[j]) })
-
-	lignes := make([]string, 0, len(ordre))
-	for _, nom := range ordre {
-		depot, estDepot := depots[nom]
-		switch {
-		case !estDepot:
-			lignes = append(lignes, nom)
-		case dansAUR[nom]:
-			lignes = append(lignes, nom+"\t"+depot+"\t+")
-		default:
-			lignes = append(lignes, nom+"\t"+depot)
-		}
+		lignes = append(lignes, pm.LigneIndex(nom, pm.BadgeAUR, ""))
 	}
 	return lignes
 }
 
-// Relire reconstruit le catalogue depuis les lignes fusionnées et la liste des paquets
-// installés. C'est tout ce qui reste dans le chemin d'une frappe.
-//
-// Elle remplit Names et Badges **directement**, sans passer par Catalog.Add : la
-// déduplication a déjà eu lieu dans Fusionner, et refaire la vérification cent trente mille
-// fois coûterait précisément ce qu'on vient d'économiser. Le contrat est donc : les lignes
-// données sont uniques et triées — ce que Fusionner garantit, et ce que
-// TestFusionnerPuisRelire vérifie.
-func Relire(lignes, installes []string) *pm.Catalog {
-	cat := pm.NewCatalogDe(len(lignes))
-
-	for _, ligne := range lignes {
-		nom, reste, avecDepot := strings.Cut(ligne, "\t")
-		if nom == "" {
-			continue
-		}
-		badge := pm.BadgeAUR
-		if avecDepot {
-			badge = pm.BadgeRepo
-			depot, partage, _ := strings.Cut(reste, "\t")
-			if partage != "" {
-				cat.Qualified[nom] = depot + "/" + nom
-			}
-		}
-		cat.Names = append(cat.Names, nom)
-		cat.Badges[nom] = badge
+// lireInstalles lit les lignes « nom version » d'InstallesDe. Un paquet que le catalogue ne
+// connaît pas — bâti localement par `pacman -U`, ou retiré de l'AUR depuis — se range avec
+// ceux de l'AUR.
+func lireInstalles(lignes []string) []pm.Installe {
+	installes := make([]pm.Installe, 0, len(lignes))
+	for _, l := range lignes {
+		nom, version, _ := strings.Cut(l, " ")
+		installes = append(installes, pm.Installe{Nom: nom, Version: strings.TrimSpace(version), Badge: pm.BadgeAUR})
 	}
-
-	// Les installés, eux, sont lus sur le disque à chaque appel : toujours frais. Un nom
-	// déjà au catalogue est simplement marqué — pas de Add, donc pas de doublon dans
-	// Names. Un nom inconnu (paquet bâti localement par `pacman -U`, ou retiré de l'AUR
-	// depuis le dernier réchauffement) entre par la porte normale, et rouvre alors le
-	// tri : c'est le seul cas où Relire trie, et il porte sur une poignée de noms.
-	ajouts := false
-	for _, ligne := range installes {
-		nom, version, _ := strings.Cut(ligne, " ")
-		version = strings.TrimSpace(version)
-		if _, connu := cat.Badges[nom]; connu {
-			cat.Installed[nom] = true
-			if version != "" {
-				cat.Versions[nom] = version
-			}
-			continue
-		}
-		cat.MarkInstalled(nom, version, pm.BadgeAUR)
-		ajouts = true
-	}
-	if ajouts {
-		cat.Sort()
-	}
-	return cat
+	return installes
 }
 
 // NewCatalog construit un catalogue à partir des trois listes brutes du module :
@@ -178,12 +129,10 @@ func Relire(lignes, installes []string) *pm.Catalog {
 //   - `aur`  : des noms nus (`yay -Slq aur`), vide pour pacman.
 //   - `installes` : des lignes « nom version », telles que les rend InstallesDe.
 //
-// C'est le chemin complet — fusion puis relecture —, tel que la production le déroule en
-// deux temps. Il n'est plus emprunté d'un coup qu'ici et dans les tests, et c'est
-// délibéré : un test qui passe par NewCatalog éprouve du même geste le format de fichier
-// intermédiaire.
+// C'est le chemin complet — fusion, tri, lecture —, tel que la production le déroule en deux
+// temps.
 func NewCatalog(sync, aur, installes []string) *pm.Catalog {
-	return Relire(Fusionner(sync, aur), installes)
+	return pm.NouvelIndex(Fusionner(sync, aur)).Catalogue(pm.Recherche{}, lireInstalles(installes))
 }
 
 // CoupeSync lit une ligne de `pacman -Sl` : « core acl 2.4.0-1 [installed] ». Une ligne
@@ -240,16 +189,6 @@ func CoupeNomVersion(entree string) (nom, version string) {
 		return "", ""
 	}
 	return entree[:ver], entree[ver+1:]
-}
-
-// ttlCatalogue rend la durée de validité du fichier fusionné. Pour yay, c'est la plus
-// courte des deux : le catalogue vaut ce que vaut la plus périmée de ses sources.
-func ttlCatalogue(cmd string) time.Duration {
-	depots, aur := durees()
-	if cmd == "yay" && aur < depots {
-		return aur
-	}
-	return depots
 }
 
 // cachedLines rend les lignes de `<bin> <args>`, mises en cache <ttl>. Un cache frais
