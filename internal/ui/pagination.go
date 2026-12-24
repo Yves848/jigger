@@ -12,9 +12,10 @@ type Contexte struct {
 	Pager    string // valeur de JIGGER_PAGER ("" = non posée)
 }
 
-// chromeTableau est ce que la vue consomme en plus des données : titre, filtre,
-// en-tête de colonnes, pied. En dessous de ce seuil, la table brute suffit.
-const chromeTableau = tableauChrome
+// margeTable est ce que la table brute doit laisser à l'écran en plus de ses lignes : son
+// en-tête, son résumé, la commande tapée et un prompt de deux ou trois lignes. En dessous de
+// ce seuil, elle suffit.
+const margeTable = 7
 
 // DoitPaginer dit si la vue paginée doit s'armer.
 //
@@ -49,5 +50,5 @@ func DoitPaginer(c Contexte) bool {
 	if c.Hauteur <= 0 {
 		return true
 	}
-	return c.NbLignes+chromeTableau > c.Hauteur
+	return c.NbLignes+margeTable > c.Hauteur
 }

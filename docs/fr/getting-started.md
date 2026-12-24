@@ -466,12 +466,14 @@ principal du module. Le raisonnement est dans
 
 `list`, `outdated`, `search` et `source` peuvent rendre des centaines de lignes. Quand la
 sortie est un terminal **et** que les lignes ne tiennent pas à l'écran, jigger les
-présente dans une vue navigable plutôt que de les faire défiler :
+présente dans une vue navigable plutôt que de les faire défiler. Elle a le cadre du
+popup : la commande en haut, avec le nombre de lignes cochées et ta position (`4/250`), et
+les touches en bas.
 
 | Touche | Effet |
 |---|---|
 | taper | filtre au fil de la frappe |
-| `^R` | bascule entre texte brut et expression rationnelle — le mode courant est toujours affiché |
+| `^R` | bascule entre texte brut et expression rationnelle — `[regex]` s'affiche à côté du filtre tant qu'il est actif |
 | `⇥` | coche la ligne (`Espace` ne peut pas : le champ de filtre a le clavier) |
 | `^A` | coche **tout ce que le filtre laisse** — ou décoche, si tout l'est déjà |
 | `↵` | valide — imprime les lignes cochées, ou la ligne courante si aucune ne l'est |

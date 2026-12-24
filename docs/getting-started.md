@@ -468,12 +468,13 @@ module's main job anyway. The reasoning is in
 
 `list`, `outdated`, `search` and `source` can return hundreds of rows. When the output
 is a terminal **and** the rows don't fit on screen, jigger shows them in a navigable
-view instead of scrolling past:
+view instead of scrolling past. It has the frame of the popup: the command on top, with the
+number of selected rows and your position (`4/250`), and the keys at the bottom.
 
 | Key | Effect |
 |---|---|
 | type | filters as you go |
-| `^R` | switches between plain-text and regex matching — the current mode is always shown |
+| `^R` | switches between plain-text and regex matching — `[regex]` is shown next to the filter while it is on |
 | `⇥` | selects the row (`Space` can't: the filter field has the keyboard) |
 | `^A` | selects **everything the filter leaves** — or clears it, if all of it is already selected |
 | `↵` | confirms — prints the selected rows, or the current one if none are selected |

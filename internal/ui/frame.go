@@ -189,11 +189,15 @@ func (f Frame) bordure(coinG, coinD, gauche, droite string) string {
 // compteur dit où l'on est et combien il y en a : « 3/18 ». C'est la seule trace des
 // candidats que la fenêtre ne montre pas — 271 paquets installés, 8 lignes visibles.
 func (f Frame) compteur() string {
-	total := estompe(hintStyle).Render("/" + strconv.Itoa(len(f.Items)))
-	if f.Sel < 0 || f.Sel >= len(f.Items) {
-		return estompe(hintStyle).Render(strconv.Itoa(len(f.Items)))
+	return compteur(f.Sel, len(f.Items))
+}
+
+func compteur(sel, n int) string {
+	total := estompe(hintStyle).Render("/" + strconv.Itoa(n))
+	if sel < 0 || sel >= n {
+		return estompe(hintStyle).Render(strconv.Itoa(n))
 	}
-	return nameStyle.Render(strconv.Itoa(f.Sel+1)) + total
+	return nameStyle.Render(strconv.Itoa(sel+1)) + total
 }
 
 // estompe rend un style secondaire. En 24 bits et en 256 couleurs, la teinte muted y

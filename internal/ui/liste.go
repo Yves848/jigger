@@ -123,7 +123,26 @@ func (l *Liste) borner() {
 	if l.curseur >= l.offset+l.hauteur {
 		l.offset = l.curseur - l.hauteur + 1
 	}
-	l.offset = max(l.offset, 0)
+	// Jamais de vide sous la dernière ligne tant qu'il en reste au-dessus : filtrer depuis
+	// le bas d'une longue liste ne montrait qu'une ligne des résultats.
+	l.offset = max(min(l.offset, len(l.filtrees)-l.hauteur), 0)
+}
+
+// Ascenseur rend la place de la fenêtre dans la liste, en lignes de fenêtre : où commence la
+// marque, et sa taille (0 si tout est visible). Elle ne touche le haut et le bas que lorsque
+// la fenêtre y est vraiment.
+func (l *Liste) Ascenseur() (debut, taille int) {
+	n, h := len(l.filtrees), l.hauteur
+	if n <= h {
+		return 0, 0
+	}
+	taille = (h*h + n - 1) / n
+	course, reste := h-taille, n-h
+	debut = l.offset * course / reste
+	if debut == 0 && l.offset > 0 && course > 1 {
+		debut = 1
+	}
+	return debut, taille
 }
 
 // Haut et Bas déplacent d'une ligne, sans jamais sortir de la liste filtrée.

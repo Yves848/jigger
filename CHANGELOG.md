@@ -39,6 +39,11 @@ shouts less, and it stays readable in terminals that only speak 16 colors.
   a name and every installed package is searched, and without a recent list the popup is the
   one of before. Held packages (`brew pin`, `scoop hold`, `IgnorePkg`) are not listed. The
   full-screen picker follows the same rule. (#216)
+- **The paged view has the frame of the popup.** `jg list`, `jg search`, `jg outdated`,
+  `jg source` and `--select` show the command, the number of selected rows and your position
+  in the list (`4/250`) in the top border, the keys in the bottom one, the same `▌` band on
+  the current row, and a mark on the right border for the place in the list. The filter mode
+  is written only while regex is on. What goes to a pipe has not changed. (#217)
 - **Verbs and options no longer wait for a catalog.** `brew ⇥`, `yay ⇥`, `jg ⇥` and
   `brew install --⇥` list words that are in no catalog, and `jg list` and `jg outdated`
   read none either: they used to load every package name of the machine first. Measured
@@ -83,6 +88,11 @@ shouts less, and it stays readable in terminals that only speak 16 colors.
 
 ### Fixed
 
+- **Paged view: one line per row, whatever its width.** The current row carried the width of
+  the popup, so past 56 columns it wrapped and pushed the rows below at each move. The widest
+  column now shrinks to fit the terminal, the headers sit above their cells, and French says
+  « 1 cochée ». Filtering from the bottom of a long list also fills the window again, in the
+  full-screen picker too: it used to show the last match alone. (#212)
 - **zsh: settings read by the binary now reach it without `export`.** The guides say to
   write `JIGGER_PAGER=0` before the `source`, and that did nothing: a shell variable stops
   at the shell, so `jg list` still paged. `JIGGER_CACHE_DIR=/x` was worse, since the plugin

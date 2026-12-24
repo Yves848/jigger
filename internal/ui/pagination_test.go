@@ -17,10 +17,10 @@ func TestDoitPaginer(t *testing.T) {
 			Contexte{EstTTY: true, Hauteur: 40, NbLignes: 6}, false},
 
 		{"contenu juste au ras de l'écran",
-			Contexte{EstTTY: true, Hauteur: 24, NbLignes: 24 - chromeTableau}, false},
+			Contexte{EstTTY: true, Hauteur: 24, NbLignes: 24 - margeTable}, false},
 
 		{"une ligne de trop",
-			Contexte{EstTTY: true, Hauteur: 24, NbLignes: 24 - chromeTableau + 1}, true},
+			Contexte{EstTTY: true, Hauteur: 24, NbLignes: 24 - margeTable + 1}, true},
 
 		// Le cas qui protège tous les scripts du monde.
 		{"sortie redirigée",

@@ -606,8 +606,7 @@ func (c Configuration) ligne(li LigneConfig, courante bool, largeur int) string 
 		return base.Foreground(muted).Render(caler(tronquer(nom+val+prov+desc, largeur), largeur))
 	}
 	if courante {
-		// Pas selStyle : il porte la largeur fixe du popup (56 colonnes), qui replierait
-		// la ligne sur un écran plein. Ici c'est l'écran qui donne la largeur.
+		// Sans largeur fixe dans le style : ici, c'est l'écran qui donne la largeur.
 		return configSelStyle.Render(caler(tronquer(nom+val+prov+desc, largeur), largeur))
 	}
 

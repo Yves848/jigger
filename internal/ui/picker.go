@@ -39,9 +39,7 @@ var (
 
 // Largeur intérieure fixe : chaque ligne est complétée à cette largeur.
 const (
-	boxW    = 58
-	rowW    = boxW - 2 // largeur d'une ligne : gouttière de 2 colonnes à droite
-	nameMax = boxW - 12
+	boxW = 58
 	// Les lignes sont désormais jointives (plus d'interligne) : à hauteur de popup
 	// constante, on affiche deux fois plus de candidats.
 	visibleRows = 12
@@ -52,16 +50,6 @@ var (
 	// fin de segment coupe sinon le fond posé par le cadre, et le reste de la ligne
 	// (remplissage compris) s'affiche sur le fond du terminal — d'où une bande visible.
 	base = lipgloss.NewStyle().Background(panelBg)
-
-	// Ligne courante de la vue tabulaire : un simple soulignement. Elle garde exactement
-	// la géométrie d'une ligne ordinaire, donc rien ne se décale quand le curseur bouge.
-	// (Le popup, lui, compose sa ligne courante segment par segment : cf. Frame.renderRow.)
-	selStyle = lipgloss.NewStyle().
-			Foreground(accent).
-			Background(panelBg).
-			Bold(true).
-			Underline(true).
-			Width(rowW)
 
 	// Rappels de touches : la touche en gras, sans fond. Les anciennes pastilles étaient
 	// les blocs les plus contrastés du cadre, pour l'information qui change le moins.
@@ -175,15 +163,15 @@ func (m *Model) sync() {
 	m.offset = m.liste.Offset()
 }
 
-// modeView affiche le mode de filtre courant, et signale un motif qui ne compile pas.
+// modeFiltre affiche le mode de filtre courant, et signale un motif qui ne compile pas.
 // En mode texte — le comportement historique — rien ne s'affiche : le sélecteur reste
 // exactement ce qu'il était pour qui ne se sert pas des expressions rationnelles.
-func (m Model) modeView() string {
-	if m.liste.Mode() == FiltreSousChaine {
+func modeFiltre(l *Liste) string {
+	if l.Mode() == FiltreSousChaine {
 		return ""
 	}
 	s := filterHint.Render("  [" + i18n.T("table.moderegex") + "]")
-	if !m.liste.Valide() {
+	if !l.Valide() {
 		s += base.Foreground(amber).Render(" " + i18n.T("table.badregex"))
 	}
 	return s
@@ -287,7 +275,7 @@ func (m Model) View() string {
 
 	filtre := ""
 	if !m.SansFiltre {
-		filtre = filterHint.Render("› ") + m.input.View() + m.modeView()
+		filtre = filterHint.Render("› ") + m.input.View() + modeFiltre(m.liste)
 	}
 
 	return Frame{

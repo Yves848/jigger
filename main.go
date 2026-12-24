@@ -208,7 +208,7 @@ func runFacade(argv []string) int {
 		return elever(res.Rejeu, res.Code)
 	}
 	if len(res.Rows) > 0 || facade.Normalise(verbe) {
-		if !afficherPagine(verbe, res.Rows, o) {
+		if !afficherPagine(verbe, args, res.Rows, o) {
 			fmt.Print(facade.Formater(verbe, res.Rows, o.JSON))
 		}
 	}
@@ -303,7 +303,7 @@ func demanderElevation(r *facade.Rejeu) bool {
 // La vue se dessine sur le terminal (/dev/tty), jamais sur la sortie standard : c'est ce
 // qui rend `jg install $(jg search fd --select)` possible, la sélection partant seule
 // dans le tube.
-func afficherPagine(verbe pm.Verb, rows []pm.Package, o optsCLI) bool {
+func afficherPagine(verbe pm.Verb, args []string, rows []pm.Package, o optsCLI) bool {
 	ctx := ui.Contexte{
 		EstTTY:   sortieEstTerminal(),
 		Hauteur:  hauteurEcran(),
@@ -331,7 +331,8 @@ func afficherPagine(verbe pm.Verb, rows []pm.Package, o optsCLI) bool {
 	entete, cellules := facade.Colonnes(rows)
 	appliquerProfil(termenv.NewOutput(tty.Out).Profile)
 
-	modele := ui.NouveauTableau(string(verbe), entete, cellules)
+	titre := strings.Join(append([]string{"jg", string(verbe)}, args...), " ")
+	modele := ui.NouveauTableau(titre, entete, cellules)
 	prog := tea.NewProgram(modele,
 		tea.WithInput(tty.In), tea.WithOutput(tty.Out), tea.WithAltScreen())
 	final, err := prog.Run()

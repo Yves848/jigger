@@ -141,14 +141,12 @@ var catalogue = map[string][nbLangues]string{
 	// la touche est à côté de son libellé.
 	"table.toggleall": {"all", "tout"},
 	"table.confirm":   {"confirm", "valider"},
-	"table.page":      {"page", "page"},
 	"table.regex":     {"regex", "regex"},
-	// Le mode courant, affiché en permanence : « texte » est le mode par défaut, celui
-	// que le sélecteur a toujours eu.
-	"table.modetexte": {"text", "texte"},
+	// Affiché quand on y est : sans lui, la saisie se cherche telle quelle.
 	"table.moderegex": {"regex", "regex"},
 	// %d est le nombre de lignes cochées.
-	"table.selected": {"%d selected", "%d cochées"},
+	"table.selected":     {"%d selected", "%d cochées"},
+	"table.selected_one": {"%d selected", "%d cochée"},
 	// Un motif qui ne compile pas laisse la liste entière plutôt que de la vider : sans
 	// ce message, on croirait qu'aucun paquet ne correspond.
 	"table.badregex": {"invalid pattern", "motif invalide"},
