@@ -92,6 +92,13 @@ déjà.
   la variable si elle est posée. La liste vient des déclarations, pas du greffon. En
   contrepartie, le greffon retient les défauts qu'il pose lui-même, pour ne pas les
   transmettre comme des choix quand on recharge `~/.zshrc`.
+- **La préséance se joue en partie dans le shell** (complément du 21 décembre 2026,
+  [#206](https://gitlab.yg-devworks.com/yves/jigger/-/issues/206)). Le binaire ne voit que
+  les variables exportées : il prenait un `JIGGER_ROWS=12` sans `export` pour une absence, et
+  le fichier l'écrasait. Le code émis pour zsh ne pose donc la valeur du fichier que si la
+  variable est vide. La règle reste écrite en Go, une seule fois ; seul le test s'exécute
+  là où la variable est visible. Le greffon pose ses défauts par `_jigger_defaut`, qui les
+  retient, pour qu'ils ne passent pas pour des choix au rechargement.
 - **Les durées de cache cessent d'être des constantes.** Déclarées par chaque gestionnaire,
   elles sont lues au lieu d'être compilées : c'est une modification du chemin de la frappe,
   pas seulement de l'affichage.
