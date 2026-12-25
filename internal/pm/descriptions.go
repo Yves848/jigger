@@ -28,7 +28,12 @@ func Description(m Manager, it Item) string {
 	if !ok {
 		return ""
 	}
-	return imprimable(d.Description(it.Name, it.Badge))
+	nom := it.Name
+	if it.Renvoi.Vers != "" {
+		nom = it.Renvoi.Vers // « gpg » n'a pas de description, « gnupg » en a une
+	}
+	texte := []rune(d.Description(nom, it.Badge))
+	return imprimable(string(texte[:min(len(texte), descriptionMax)]))
 }
 
 func imprimable(s string) string {
@@ -44,7 +49,7 @@ func imprimable(s string) string {
 	return strings.Join(strings.Fields(s), " ")
 }
 
-// descriptionMax borne une description rangée : bien plus que n'en montre le popup, et assez
+// descriptionMax borne une description : bien plus que n'en montre le popup, et assez
 // peu pour qu'une fiche tienne toujours dans le bloc que LireFiche relit.
 const descriptionMax = 200
 

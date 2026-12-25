@@ -467,7 +467,7 @@ parce qu'elle ne connaît rien de ces niveaux : elle ne compare que la ligne tap
 ligne complétée, que le binaire rend déjà (`left=`) à chaque frappe. Rien à ajouter au
 protocole, rien de nouveau à décider par contexte.
 
-Trois points qu'il fallait trancher :
+Quatre points qu'il fallait trancher :
 
 - **Presser `⏎`, c'est dire « pars ».** La première version s'arrêtait après la
   complétion, laissant un second `⏎` exécuter : c'était une frappe économisée d'un côté et
@@ -476,6 +476,8 @@ Trois points qu'il fallait trancher :
 - **Le focus n'entre pas dans la règle.** `⇥` insère la ligne désignée même quand le popup
   n'a pas le clavier (c'est ce que dit sa teinte au repos) ; `⏎` fait de même, sans quoi le
   cas de la demande — `winget li ⏎`, sans être entré dans la liste — ne serait pas servi.
+- **Un nom entier ne se complète pas** (ajouté le 25 décembre 2026, #211, ADR-0014) : la règle
+  suppose un mot commencé. `brew install python⏎` installait `python-argcomplete`.
 - **`^G` est l'échappatoire**, et elle existait déjà : elle ferme le popup pour la ligne en
   cours, donc `⏎` y exécute exactement ce qui est tapé.
 

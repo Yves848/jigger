@@ -173,6 +173,13 @@ has been chosen yet, so the line goes as typed. `brew uninstall ␣⏎` (␣: th
 to remove the first installed package in alphabetical order; `brew upgrade ␣⏎` upgraded
 that one package only. `↓` then `⏎`, or `⇥`, still pick the current candidate.
 
+**A name the manager accepts is never replaced by another.** Homebrew aliases and pacman groups
+are in the catalog, and the popup says what they stand for: `python → python@3.15`, `gnome —
+group of 58 packages`. `⏎` runs them exactly as typed. So does `brew uninstall node` when only
+`node-sass` is installed: the bottom border says `"node" is not installed`, and nothing is
+chosen until `↓` enters the list. A cask that shares its name with a formula alias needs
+`--cask`, as with `brew` itself: `brew install dash` installs the formula `dash-shell`.
+
 **When no package name starts with the word, the popup lists those that contain it**: `brew
 install player` shows 28 names instead of none. Nothing is chosen until `↓` enters the list,
 so `⏎` runs the line exactly as typed: a typing mistake never installs a stranger.
@@ -682,7 +689,7 @@ way:
 
 | | catalog | installed | outdated |
 |---|---|---|---|
-| **brew** | `brew formulae` / `casks`, cached 24 h | read from `Cellar`/`Caskroom` (~1 ms) | `brew outdated --json=v2`, in the background |
+| **brew** | `brew formulae` / `casks`, aliases from the files `brew update` leaves, cached 24 h | read from `Cellar`/`Caskroom` (~1 ms) | `brew outdated --json=v2`, in the background |
 | **scoop** | read from `buckets/*/bucket/*.json` | read from `apps/<name>/<version>` | manifest comparison, on disk |
 | **winget** | `winget search .`, cached 24 h | `winget list`, cached 10 min | `winget list --upgrade-available`, in the background |
 

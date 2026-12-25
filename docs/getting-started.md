@@ -310,13 +310,18 @@ typed in full always comes first, wherever it lives.
 | `^G` | closes the popup for the current line (`⇥` reopens it) |
 | `^R` | switches the filter between plain text and regex. The frame's title shows `[regex]` while it is on, and the key goes back to the shell's reverse history search whenever the popup isn't up. Under PowerShell, a profile that binds `^R` after the import takes it back — see § 3 |
 
-Five things worth knowing, most of what makes this comfortable:
+Six things worth knowing, most of what makes this comfortable:
 
 - **`⏎` completes, then runs — in the same keystroke.** `winget li ⏎` runs `winget list`:
   that's `⇥` you no longer have to type, and it holds at every level — verb, sub-verb,
   option, package name. Pressing `⏎` means "go", and the line goes: completed if a
   candidate was designated, as typed otherwise. `^G` closes the popup for the current line
   if you want to run exactly what you typed.
+- **An alias or a group runs as typed.** `brew install python` and `pacman -S gnome` name
+  something the manager knows, so `⏎` leaves them alone, and the popup shows what they stand
+  for: `→ python@3.15`, `group of 58 packages`. A pacman name that a package provides
+  (`vscode → code`) shows up once it is typed in full. And `brew uninstall node`, when only
+  `node-sass` is installed, designates nothing: the frame says `"node" is not installed`.
 - **When nothing starts with your word, the names that contain it are listed.** `brew
   install player` has no name to complete, so the popup shows the 28 that contain "player",
   with `–/28` in the corner and `contains "player"` at the bottom. None of them is chosen:

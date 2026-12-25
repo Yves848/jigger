@@ -15,9 +15,12 @@ import (
 // pacman et yay : la liste de l'AUR ne donne que des noms.
 const ficDescriptions = "pacman-descriptions"
 
-// Description : cf. pm.Descripteur.
+// Description : cf. pm.Descripteur. Un groupe n'en a pas : ses membres le disent.
 func (Manager) Description(nom, _ string) string {
-	d, _ := pm.LireFiche(ficDescriptions, nom)
+	d, ok := pm.LireFiche(ficDescriptions, nom)
+	if !ok {
+		d, _ = pm.LireFiche(ficGroupes, nom)
+	}
 	return d
 }
 
