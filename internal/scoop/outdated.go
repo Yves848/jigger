@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"gitlab.yg-devworks.com/yves/jigger/internal/pm"
@@ -61,7 +62,7 @@ type AppObsolete struct {
 func OutdatedApps() ([]AppObsolete, error) { return OutdatedAppsIn(Root(), GlobalRoot()) }
 
 // OutdatedAppsIn est OutdatedApps sur des racines données (tests). `root` fournit les
-// buckets ; les applications sont recensées dans les deux racines.
+// buckets ; les applications sont recensées dans les deux racines, et rendues par nom.
 func OutdatedAppsIn(root, global string) ([]AppObsolete, error) {
 	if root == "" {
 		return nil, nil
@@ -96,6 +97,11 @@ func OutdatedAppsIn(root, global string) ([]AppObsolete, error) {
 			}
 		}
 	}
+	// installed rend une map, que Go parcourt au hasard (#227). Tri stable : une application
+	// présente dans les deux racines garde celle de l'utilisateur en premier.
+	slices.SortStableFunc(obsoletes, func(a, b AppObsolete) int {
+		return strings.Compare(a.Nom, b.Nom)
+	})
 	return obsoletes, nil
 }
 
