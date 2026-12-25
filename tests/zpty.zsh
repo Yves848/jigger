@@ -1204,7 +1204,7 @@ bilan() {
 # Les parties de la suite ne partagent rien : chacune ouvre ses propres pseudo-terminaux et
 # pose ses fichiers dans son TMPDIR. Elles se jouent donc en même temps — la suite passe son
 # temps à attendre des touches, pas à calculer — et leurs sorties s'impriment dans l'ordre.
-local -a parties=(reglages affichage navigation entree partout partout_choix nom_entier nom_absent prompt obsoletes chargement collage_balise collage_nu)
+local -a parties=(reglages affichage navigation entree partout partout_choix nom_entier nom_absent prompt obsoletes selection chargement collage_balise collage_nu)
 
 suite() {
   local banc partie
