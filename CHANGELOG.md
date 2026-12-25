@@ -13,11 +13,6 @@ lives in the git history.
 
 ### Fixed
 
-- **`jg install $(jg search fd --select)` opens the view.** Inside a command substitution or
-  before a pipe, `--select` refused to draw and sent the whole table, header included, to the
-  command waiting for names. It now draws on the terminal and sends only the chosen names.
-  Without any terminal (cron, CI) it still refuses, but prints nothing and exits with code 2.
-  (#224)
 - **`⏎` no longer installs another package when the name you typed is a valid one.** `brew
   install python` installed `python-argcomplete`, `brew install gpg` the cask `gpg-suite`,
   `pacman -S gnome` the game `gnome-2048`: jigger did not know these names, and completed them
@@ -34,6 +29,19 @@ lives in the git history.
   long value such as `JIGGER_CACHE_DIR` hid the rest of its row. The footer now goes on to a
   second line when it has to, columns always keep a gap, and a long value ends with `…` when
   there is no room for it; while you edit it, the field scrolls inside its column. (#213)
+- **`jg install $(jg search fd --select)` opens the view.** Inside a command substitution or
+  before a pipe, `--select` refused to draw and sent the whole table, header included, to the
+  command waiting for names. It now draws on the terminal and sends only the chosen names.
+  Without any terminal (cron, CI) it still refuses, but prints nothing and exits with code 2.
+  (#224)
+- **zsh: the configuration file is read even when the binary shows up after the shell
+  started.** Since 0.22.1 the popup came back by itself after a `brew link` or a `make
+  install`, but with the default settings: `rows = 5` in the file still gave 8 rows, and
+  `JIGGER_PAGER`, `JIGGER_CACHE_DIR` or `JIGGER_THEME`, set without `export`, never reached the
+  binary. The plugin now reads the settings on the first line that uses the binary, and
+  redoes what it had set up from the defaults: keys, watched commands, language, prompt
+  block. A key the file does not want goes back to what it did before. That first line has to
+  start with a command jigger watches by default, or with one from `JIGGER_COMMANDS`. (#207)
 - **`jg outdated` lists the scoop applications by name**, in the same order on each run. The
   order used to be random, so two runs could not be compared with `diff`. (#227)
 - **Under zsh, a build installed with `brew install --HEAD` always has its popup.** Its version
