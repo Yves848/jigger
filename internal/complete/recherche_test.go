@@ -1,6 +1,7 @@
 package complete
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -81,7 +82,7 @@ func TestLesCachesDeLaVersionDAvantServentEncore(t *testing.T) {
 		{
 			m: brew.New(), ligne: "brew install fire", index: "brew-index",
 			bruts:  map[string][]string{"formulae": {"zsh", "firefoxpwa", "fire"}, "casks": {"firefox", "fire"}},
-			ecrire: func() error { return brew.New().Warm(pm.ScopeStale) },
+			ecrire: func() error { return errors.Join(pm.Store("brew-aliases", nil), brew.New().Warm(pm.ScopeStale)) },
 			attendu: []Item{
 				{Name: "fire", Badge: pm.BadgeFormula}, {Name: "firefox", Badge: pm.BadgeCask},
 				{Name: "firefoxpwa", Badge: pm.BadgeFormula},
@@ -90,8 +91,10 @@ func TestLesCachesDeLaVersionDAvantServentEncore(t *testing.T) {
 		{
 			// Des noms qui n'existent pas : sur Arch, les installés viennent de la vraie base.
 			m: pacman.New("yay"), ligne: "yay -S zorg", index: "yay-index",
-			bruts:   map[string][]string{"pacman-sync": {"extra zorglub 1-1", "extra zsh 1-1"}, "aur-names": {"zorglub-bin", "Zorgdragon"}},
-			ecrire:  func() error { return pacman.New("yay").Warm(pm.ScopeStale) },
+			bruts: map[string][]string{"pacman-sync": {"extra zorglub 1-1", "extra zsh 1-1"}, "aur-names": {"zorglub-bin", "Zorgdragon"}},
+			ecrire: func() error {
+				return errors.Join(pm.StoreTrie("pacman-groupes", nil), pm.StoreTrie("pacman-fournis", nil), pacman.New("yay").Warm(pm.ScopeStale))
+			},
 			attendu: []Item{{Name: "zorglub", Badge: pm.BadgeRepo}, {Name: "Zorgdragon", Badge: pm.BadgeAUR}, {Name: "zorglub-bin", Badge: pm.BadgeAUR}},
 		},
 		{
