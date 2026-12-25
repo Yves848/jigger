@@ -11,6 +11,16 @@ lives in the git history.
 
 ## [Unreleased]
 
+### Changed
+
+- **The space before the first letter no longer waits for the whole catalog.** `yay -S ` and
+  `jg install ` built every candidate — up to 164,000 — to print one line, "164,087 packages —
+  start typing". They now count them, more than ten times faster on the public catalogs of
+  2026-12-25. The number is the same. (#225)
+- **Thirteen cask names that are also formula aliases now need `--cask`** (`dash`, `rio`,
+  `mediainfo`…). For `brew install dash`, Homebrew installs the formula `dash-shell`; jigger
+  used to add `--cask`. The popup shows `→ dash-shell`. (#211)
+
 ### Fixed
 
 - **`jg upgrade` without a name upgrades everything with winget too.** It ran `winget upgrade
@@ -53,12 +63,6 @@ lives in the git history.
   is `HEAD-<commit>`, and the plugin compared the digits of the commit with the version it
   requires: some builds were refused as too old, others were not. A version that is not a
   number is now accepted as a development build. PowerShell already accepted it. (#229)
-
-### Changed
-
-- **Thirteen cask names that are also formula aliases now need `--cask`** (`dash`, `rio`,
-  `mediainfo`…). For `brew install dash`, Homebrew installs the formula `dash-shell`; jigger
-  used to add `--cask`. The popup shows `→ dash-shell`. (#211)
 
 ## [v0.23.0] — 2026-12-24
 
