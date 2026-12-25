@@ -208,7 +208,12 @@ func runFacade(argv []string) int {
 		return elever(res.Rejeu, res.Code)
 	}
 	if len(res.Rows) > 0 || facade.Normalise(verbe) {
-		if !afficherPagine(verbe, args, res.Rows, o) {
+		affichee, err := afficherPagine(verbe, args, res.Rows, o)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 2
+		}
+		if !affichee {
 			imprimerTableau(verbe, args, res.Rows, o)
 		}
 	}
@@ -326,9 +331,18 @@ func imprimerTableau(verbe pm.Verb, args []string, rows []pm.Package, o optsCLI)
 // La vue se dessine sur le terminal (/dev/tty), jamais sur la sortie standard : c'est ce
 // qui rend `jg install $(jg search fd --select)` possible, la sélection partant seule
 // dans le tube.
-func afficherPagine(verbe pm.Verb, args []string, rows []pm.Package, o optsCLI) bool {
+//
+// Une erreur ne sort que de --select, quand la vue ne peut pas s'ouvrir. L'appelant n'imprime
+// alors rien et échoue : la table brute, dans une substitution de commande, deviendrait des
+// noms de paquets (#224).
+func afficherPagine(verbe pm.Verb, args []string, rows []pm.Package, o optsCLI) (bool, error) {
+	tty, errTTY := openTTY()
+	if errTTY == nil {
+		defer tty.Close()
+	}
 	ctx := ui.Contexte{
 		EstTTY:   sortieEstTerminal(),
+		Ecran:    errTTY == nil,
 		Hauteur:  hauteurEcran(),
 		NbLignes: len(rows),
 		EnJSON:   o.JSON,
@@ -336,20 +350,14 @@ func afficherPagine(verbe pm.Verb, args []string, rows []pm.Package, o optsCLI) 
 		Pager:    os.Getenv("JIGGER_PAGER"),
 	}
 	if !ui.DoitPaginer(ctx) {
-		// --select sans terminal n'a nulle part où dessiner : le dire, plutôt que de
-		// retomber silencieusement sur la table brute et laisser croire que le drapeau
-		// a été pris en compte.
-		if o.Select && !o.JSON && !ctx.EstTTY {
-			fmt.Fprintln(os.Stderr, i18n.T("cli.select_needs_tty"))
+		if o.Select && !o.JSON {
+			return false, errors.New(i18n.T("cli.select_needs_tty"))
 		}
-		return false
+		return false, nil
 	}
-
-	tty, err := openTTY()
-	if err != nil {
-		return false
+	if errTTY != nil {
+		return false, nil
 	}
-	defer tty.Close()
 
 	entete, cellules := facade.Colonnes(rows)
 	appliquerProfil(termenv.NewOutput(tty.Out).Profile)
@@ -360,7 +368,10 @@ func afficherPagine(verbe pm.Verb, args []string, rows []pm.Package, o optsCLI) 
 		tea.WithInput(tty.In), tea.WithOutput(tty.Out), tea.WithAltScreen())
 	final, err := prog.Run()
 	if err != nil {
-		return false
+		if o.Select {
+			return false, fmt.Errorf(i18n.T("cli.select_failed"), err)
+		}
+		return false, nil
 	}
 
 	// Les noms retenus partent sur la sortie standard, un par ligne : de quoi les
@@ -370,7 +381,7 @@ func afficherPagine(verbe pm.Verb, args []string, rows []pm.Package, o optsCLI) 
 			fmt.Println(nom)
 		}
 	}
-	return true
+	return true, nil
 }
 
 // hauteurEcran rend la hauteur du terminal en lignes, ou 0 si elle est inconnue —

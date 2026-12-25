@@ -54,6 +54,7 @@ vue paginée. Sans ça, les deux divergeront le jour où l'une évoluera.
 | Sortie redirigée | Table brute, à l'octet près |
 | `--json` | Jamais paginé : c'est un contrat machine |
 | `--select` | Vue forcée, dessinée sur `/dev/tty`, noms choisis imprimés sur la sortie standard |
+| `--select` sans terminal de contrôle | Refus : rien sur la sortie standard, la raison sur la sortie d'erreur, code 2 (#224) |
 | `JIGGER_PAGER=0` | Désarme, comme `JIGGER_LIVE=0` désarme le popup |
 
 `--select` imprime **un nom par ligne**, ce qui rend `jg install $(jg search fd --select)`

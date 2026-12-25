@@ -165,11 +165,16 @@ var catalogue = map[string][nbLangues]string{
 	// Un motif qui ne compile pas laisse la liste entière plutôt que de la vider : sans
 	// ce message, on croirait qu'aucun paquet ne correspond.
 	"table.badregex": {"invalid pattern", "motif invalide"},
-	// --select hors terminal : le dire plutôt que de retomber en silence sur la table
-	// brute, ce qui laisserait croire que le drapeau a été pris en compte.
+	// --select sans terminal de contrôle : il refuse et n'imprime rien, pour qu'une table ne
+	// parte pas dans la commande qui attend des noms.
 	"cli.select_needs_tty": {
-		"--select needs a terminal to draw on; printing the plain table instead",
-		"--select a besoin d'un terminal pour s'afficher ; table brute à la place",
+		"--select needs a terminal to draw on, and there is none here; nothing was printed",
+		"--select a besoin d'un terminal pour s'afficher, et il n'y en a pas ici ; rien n'a été imprimé",
+	},
+	// %v est l'erreur rendue par la vue.
+	"cli.select_failed": {
+		"--select could not show the view: %v; nothing was printed",
+		"--select n'a pas pu afficher la vue : %v ; rien n'a été imprimé",
 	},
 
 	// ── Ligne de commande ─────────────────────────────────────────────────────────────

@@ -49,6 +49,11 @@ lives in the git history.
   long value such as `JIGGER_CACHE_DIR` hid the rest of its row. The footer now goes on to a
   second line when it has to, columns always keep a gap, and a long value ends with `…` when
   there is no room for it; while you edit it, the field scrolls inside its column. (#213)
+- **`jg install $(jg search fd --select)` opens the view.** Inside a command substitution or
+  before a pipe, `--select` refused to draw and sent the whole table, header included, to the
+  command waiting for names. It now draws on the terminal and sends only the chosen names.
+  Without any terminal (cron, CI) it still refuses, but prints nothing and exits with code 2.
+  (#224)
 - **zsh: the configuration file is read even when the binary shows up after the shell
   started.** Since 0.22.1 the popup came back by itself after a `brew link` or a `make
   install`, but with the default settings: `rows = 5` in the file still gave 8 rows, and

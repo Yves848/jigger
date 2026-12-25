@@ -1144,6 +1144,53 @@ suite_obsoletes() {
   rm -rf $scoop
 }
 
+# --select dans une substitution de commande : la sortie standard est un tube, mais le terminal
+# est là, et c'est sur lui que la vue se dessine (#224).
+suite_selection() {
+  local scoop=${TMPDIR:-/tmp}/jigger-zpty-select nom out recu bloc touches
+  local -i i envoye
+  for nom in fd ripgrep; do
+    mkdir -p $scoop/apps/$nom/current $scoop/buckets/main/bucket
+    print -r -- '{"version":"1.0.0"}' >$scoop/apps/$nom/current/manifest.json
+    print -r -- '{"bucket":"main"}'   >$scoop/apps/$nom/current/install.json
+    print -r -- '{"version":"2.0.0"}' >$scoop/buckets/main/bucket/$nom.json
+  done
+  local env="env SCOOP=$scoop SCOOP_GLOBAL=$scoop/aucun JIGGER_LANG=fr TERM=xterm-256color"
+
+  # choisir <touches> : joue la substitution, frappe une fois la vue dessinée, et laisse le
+  # flux du terminal dans $out, ce que la substitution a reçu dans $recu.
+  choisir() {
+    touches=$1 out='' envoye=0
+    rm -f $scoop/recu
+    zpty -b choisir "stty cols 80 rows 24; x=\$($env $bin outdated --pm scoop --select); print -rn -- \"\$?|\$x\" >$scoop/recu; print -n FIN; read -t 10"
+    for (( i = 0; i < 500; i++ )); do
+      while zpty -r -t choisir bloc 2>/dev/null; do out+=$bloc; done
+      if (( ! envoye )) && [[ $out == *ripgrep* ]]; then
+        zpty -w -n choisir $touches
+        envoye=1
+      fi
+      [[ $out == *FIN ]] && break
+      sleep 0.02
+    done
+    zpty -d choisir 2>/dev/null
+    recu=''; [[ -r $scoop/recu ]] && recu=$(<$scoop/recu)
+    return 0
+  }
+  recoit() { if [[ $recu == $2 ]]; then print -r -- "  ok   $1"; else
+             print -r -- "  FAIL $1 : ${(qqqq)recu}"; (( failed += 1 )); fi }
+
+  print -r -- "→ « x=\$(jg … --select) » : la vue sur le terminal, les noms dans le tube"
+  choisir $'\r'
+  check "la vue s'ouvre sur le terminal"    "$out" $'\e[?1049h'
+  recoit "⏎ rend le seul nom courant"       '0|fd'
+  choisir $'\x01\r'
+  recoit "^A ⏎ rend tous les noms, un par ligne" $'0|fd\nripgrep'
+  choisir $'\x07'
+  check "la vue s'est ouverte avant ^G"     "$out" $'\e[?1049h'
+  recoit "^G ne rend rien"                  '0|'
+  rm -rf $scoop
+}
+
 bilan() {
   if (( failed )); then
     print -r -- ""
@@ -1157,7 +1204,7 @@ bilan() {
 # Les parties de la suite ne partagent rien : chacune ouvre ses propres pseudo-terminaux et
 # pose ses fichiers dans son TMPDIR. Elles se jouent donc en même temps — la suite passe son
 # temps à attendre des touches, pas à calculer — et leurs sorties s'impriment dans l'ordre.
-local -a parties=(reglages affichage navigation entree partout partout_choix nom_entier nom_absent prompt obsoletes chargement collage_balise collage_nu)
+local -a parties=(reglages affichage navigation entree partout partout_choix nom_entier nom_absent prompt obsoletes selection chargement collage_balise collage_nu)
 
 suite() {
   local banc partie
