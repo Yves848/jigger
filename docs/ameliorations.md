@@ -325,8 +325,9 @@ change dans la nouvelle, et finit par un total et la commande qui met tout à jo
   tiennent, dont un dans un vrai pseudo-terminal (`tests/zpty.zsh --partie obsoletes`).
 - **Les teintes sont celles du terminal**, pas celles du popup : le tableau s'imprime sur le
   fond de l'utilisateur, où des couleurs figées ne garantiraient rien.
-- **La commande proposée se tait quand elle ne tiendrait pas sa promesse** : winget ne met à
-  jour que ce qu'on lui nomme (#226), et `outdated --cask` ne liste qu'une partie.
+- **La commande proposée se tait quand elle ne tiendrait pas sa promesse** : `outdated
+  --cask` ne liste qu'une partie. Elle se taisait aussi avec winget, jusqu'à ce que
+  `jg upgrade` y lance `winget upgrade --all` (#226).
 - **`jg list` n'est pas coloré** : il ne connaît que la version installée, et chercher
   l'autre coûte de une à cinq secondes. La vue paginée ne l'est pas non plus.
 

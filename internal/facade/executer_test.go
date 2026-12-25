@@ -2,6 +2,7 @@ package facade
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"gitlab.yg-devworks.com/yves/jigger/internal/pm"
@@ -326,5 +327,28 @@ func TestExecuterCourtRendToujoursLeCouple(t *testing.T) {
 	}
 	if rows != nil {
 		t.Fatalf("rows = %v, attendu nil", rows)
+	}
+}
+
+// De la ligne tapée à ce qui est lancé : `jg upgrade` met à jour winget puis scoop, et --yes
+// reste le seul à accepter les licences (#226).
+func TestUpgradeSansNomMetToutAJour(t *testing.T) {
+	for _, c := range []struct {
+		o       Opts
+		attendu []string
+	}{
+		{Opts{}, []string{"upgrade", "--all"}},
+		{Opts{Yes: true}, []string{"upgrade", "--all", "--accept-package-agreements", "--accept-source-agreements"}},
+	} {
+		vus := simuler(t, nil, nil)
+		cibles, _, err := Router("upgrade", nil, "", nil, deuxGestionnaires(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		Executer("upgrade", cibles, c.o)
+		if len(*vus) != 2 || (*vus)[0].cmd != "winget" || !slices.Equal((*vus)[0].args, c.attendu) ||
+			(*vus)[1].cmd != "scoop" {
+			t.Errorf("%+v : lancé %v, attendu winget %v puis scoop", c.o, *vus, c.attendu)
+		}
 	}
 }
