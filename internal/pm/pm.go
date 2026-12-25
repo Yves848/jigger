@@ -93,6 +93,9 @@ type Catalog struct {
 	// Note remplace « aucun candidat » quand le catalogue est vide pour une raison
 	// qu'on sait passagère — typiquement : il est en cours de constitution.
 	Note string
+	// EnNombre est le nombre de paquets trouvés, quand il dépasse Recherche.Seuil ; Names et
+	// les tables sont alors vides. Zéro partout ailleurs.
+	EnNombre int
 }
 
 // NewCatalog rend un catalogue vide, prêt à être rempli.

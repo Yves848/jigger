@@ -51,7 +51,7 @@ func TestChercherPartoutQuandRienNeCommenceParLeMot(t *testing.T) {
 		{"yay ns", "", false, 0},
 	} {
 		n = 0
-		res := partoutNatif(c.ligne, yay)
+		res := partoutNatif(c.ligne, yay, 0)
 		if got := noms(res.Items); got != c.want || res.Partout != c.partout || n != c.recherche {
 			t.Errorf("%q\n  obtenu  %q partout=%v, %d recherche(s)\n  attendu %q partout=%v, %d",
 				c.ligne, got, res.Partout, n, c.want, c.partout, c.recherche)
@@ -67,14 +67,14 @@ func TestChercherPartoutQuandRienNeCommenceParLeMot(t *testing.T) {
 		{"jg uninstall player", "musicplayer", true},
 		{"jg nstall", "", false},
 	} {
-		res := partoutFacade(c.ligne, []pm.Manager{yay})
+		res := partoutFacade(c.ligne, []pm.Manager{yay}, 0)
 		if got := noms(res.Items); got != c.want || res.Partout != c.partout {
 			t.Errorf("%q : %q partout=%v, attendu %q partout=%v", c.ligne, got, res.Partout, c.want, c.partout)
 		}
 	}
 
 	// Complete, lui, ne change pas : c'est à l'appelant de demander la recherche élargie.
-	if res := completerNatif("yay -S layer", yay, false); len(res.Items) != 0 || res.Partout {
+	if res := completerNatif("yay -S layer", yay, mode{}); len(res.Items) != 0 || res.Partout {
 		t.Errorf("sans la demander : %q partout=%v", noms(res.Items), res.Partout)
 	}
 }
@@ -92,10 +92,10 @@ func TestPartoutSeJugeSurTousLesGestionnaires(t *testing.T) {
 		fauxCatalogue{sansCatalogue{winget.New(), t}, w, &n},
 		fauxCatalogue{sansCatalogue{pacman.New("yay"), t}, pacman.NewCatalog([]string{"extra campfire 1-1"}, nil, nil), &n},
 	}
-	if res := partoutFacade("jg install fire", dispo); noms(res.Items) != "Fire.Fox" || res.Partout {
+	if res := partoutFacade("jg install fire", dispo, 0); noms(res.Items) != "Fire.Fox" || res.Partout {
 		t.Errorf("%q partout=%v", noms(res.Items), res.Partout)
 	}
-	if res := partoutFacade("jg install ire", dispo); noms(res.Items) != "Camp.Fire campfire Fire.Fox" || !res.Partout {
+	if res := partoutFacade("jg install ire", dispo, 0); noms(res.Items) != "Camp.Fire campfire Fire.Fox" || !res.Partout {
 		t.Errorf("%q partout=%v", noms(res.Items), res.Partout)
 	}
 }
@@ -108,7 +108,7 @@ func TestPartoutLaisseLaNoteEtLeSilence(t *testing.T) {
 	vide := pm.NewCatalog()
 	vide.Note = "catalogue en préparation…"
 	m := fauxCatalogue{sansCatalogue{pacman.New("yay"), t}, vide, &n}
-	if res := partoutNatif("yay -S layer", m); res.Note != vide.Note || res.Partout || n != 1 {
+	if res := partoutNatif("yay -S layer", m, 0); res.Note != vide.Note || res.Partout || n != 1 {
 		t.Errorf("note %q partout=%v, %d recherche(s)", res.Note, res.Partout, n)
 	}
 
@@ -116,7 +116,7 @@ func TestPartoutLaisseLaNoteEtLeSilence(t *testing.T) {
 	hotes.Add("serveur", "")
 	n = 0
 	s := fauxCatalogue{sansCatalogue{ssh.New("ssh"), t}, hotes, &n}
-	if res := partoutNatif("ssh erveur", s); !res.Silencieux || len(res.Items) != 0 || res.Partout {
+	if res := partoutNatif("ssh erveur", s, 0); !res.Silencieux || len(res.Items) != 0 || res.Partout {
 		t.Errorf("ssh : %+v", res.Items)
 	}
 }

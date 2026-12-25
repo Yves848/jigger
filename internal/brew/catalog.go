@@ -41,7 +41,7 @@ func prefix() string {
 // installesDans lit les paquets installés directement sur le disque. Homebrew range chaque
 // paquet dans <Cellar|Caskroom>/<nom>/<version> : un readdir suffit, là où `brew list` coûte
 // ~300 ms de démarrage Ruby — inacceptable pour un rendu à chaque frappe. Seuls les noms que
-// la recherche retient voient leur dossier ouvert : c'est un readdir par paquet.
+// la recherche retient voient leur version cherchée : un lien à lire par paquet, ou un readdir.
 //
 // `lus` dit si ces répertoires portent au moins un paquet, retenu ou non. Un répertoire
 // absent ou illisible n'est pas une erreur (pas de cask installé, préfixe inattendu) : il ne
@@ -71,7 +71,7 @@ func installesDans(r pm.Recherche, dirs ...string) (installes []pm.Installe, lus
 				lus = true
 				continue
 			}
-			if v := latestVersionDir(filepath.Join(dir, e.Name())); v != "" {
+			if v := versionInstallee(filepath.Join(dir, e.Name())); v != "" {
 				lus = true
 				installes = append(installes, pm.Installe{Nom: e.Name(), Version: v, Badge: badge})
 			}
@@ -92,25 +92,50 @@ func installedFromDirs(dirs ...string) []string {
 	return lines
 }
 
-// latestVersionDir renvoie le nom du dernier sous-répertoire par ordre alphabétique —
-// la version la plus récente dans l'immense majorité des cas, et de toute façon celle
-// que `brew list --versions` citerait en dernier. Vide si le paquet n'a aucun keg
-// (répertoire résiduel après une désinstallation).
-func latestVersionDir(pkgDir string) string {
+// versionInstallee rend la version en service d'un paquet : pour une formule, celle que
+// désigne le lien opt/<nom>, que Homebrew tient à jour. À défaut — cask, qui n'a pas de tel
+// lien, ou lien absent ou cassé — c'est le dernier sous-répertoire par ordre alphabétique.
+// Vide si le paquet n'a aucun keg (répertoire résiduel après une désinstallation).
+func versionInstallee(pkgDir string) string {
+	if v := versionLiee(pkgDir); v != "" {
+		return v
+	}
 	entries, err := os.ReadDir(pkgDir)
 	if err != nil {
 		return ""
 	}
-	latest := ""
+	derniere := ""
 	for _, e := range entries {
 		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
 			continue
 		}
-		if e.Name() > latest {
-			latest = e.Name()
+		if e.Name() > derniere {
+			derniere = e.Name()
 		}
 	}
-	return latest
+	return derniere
+}
+
+// versionLiee lit la version dans <préfixe>/opt/<nom> → ../Cellar/<nom>/<version>. La cible
+// doit désigner un keg présent de ce paquet-ci : un cask peut porter le nom d'une formule, et
+// opt/<nom> suivre une formule renommée. Seuls les noms se comparent, car Cellar peut
+// lui-même être un lien, que Homebrew résout avant d'écrire la cible.
+func versionLiee(pkgDir string) string {
+	racine, nom := filepath.Split(pkgDir)
+	racine = filepath.Clean(racine)
+	cible, err := os.Readlink(filepath.Join(filepath.Dir(racine), "opt", nom))
+	if err != nil {
+		return ""
+	}
+	keg, version := filepath.Split(filepath.Clean(cible))
+	keg = filepath.Clean(keg)
+	if filepath.Base(keg) != nom || filepath.Base(filepath.Dir(keg)) != filepath.Base(racine) {
+		return ""
+	}
+	if !existe(filepath.Join(pkgDir, version)) {
+		return ""
+	}
+	return version
 }
 
 // cachedLines renvoie les lignes de `brew <args>`, mises en cache <ttl>. Le fichier
@@ -187,7 +212,7 @@ func Chercher(r pm.Recherche) *pm.Catalog {
 	cellar, caskroom := filepath.Join(p, "Cellar"), filepath.Join(p, "Caskroom")
 	installes, lus := installesDans(r, cellar, caskroom)
 	present := func(nom string) bool {
-		return latestVersionDir(filepath.Join(cellar, nom)) != "" || latestVersionDir(filepath.Join(caskroom, nom)) != ""
+		return versionInstallee(filepath.Join(cellar, nom)) != "" || versionInstallee(filepath.Join(caskroom, nom)) != ""
 	}
 	if !lus {
 		// Préfixe inattendu (ou vraiment rien d'installé) : on repasse par le cache que

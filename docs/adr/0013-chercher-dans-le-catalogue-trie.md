@@ -53,7 +53,13 @@ qui retombe sur `Load()` pour les autres.
 - `jigger warm` dépose un fichier `<gestionnaire>-index` trié, écrit par la seule fonction
   `pm.StoreTrie`, qui **trie elle-même** et pose une marque en première ligne. La recherche
   refuse un fichier sans la marque.
-- Une expression rationnelle, un début accentué et un mot vide regardent tout, comme avant.
+- Une expression rationnelle et un début accentué regardent tout, comme avant. Un mot vide
+  aussi, sauf pour le popup : au-delà de 300 paquets il n'en affiche que le nombre, et la
+  recherche le dit (`Recherche.Seuil`). L'index compte alors ses lignes, moins les renvois
+  (ADR-0014), et y ajoute les installés qu'il ne connaît pas, sans bâtir de table
+  (`Catalog.EnNombre`,
+  [#225](https://gitlab.yg-devworks.com/yves/jigger/-/issues/225), 25 décembre 2026). Un
+  gestionnaire peut ignorer le seuil et rendre ses noms : la complétion les compte.
 
 ## Conséquences
 

@@ -47,9 +47,9 @@ func TestLaCompletionNeDemandeQueCeQuElleFiltre(t *testing.T) {
 		var demandes []pm.Recherche
 		m := fauxChercheur{sansCatalogue{brew.New(), t}, &demandes}
 		if c.ligne[:2] == "jg" {
-			completerFacade(c.ligne, []pm.Manager{m}, c.regex)
+			completerFacade(c.ligne, []pm.Manager{m}, mode{regex: c.regex})
 		} else {
-			completerNatif(c.ligne, m, c.regex)
+			completerNatif(c.ligne, m, mode{regex: c.regex})
 		}
 		if len(demandes) != 1 {
 			t.Errorf("%q : %d recherche(s), attendu 1", c.ligne, len(demandes))
@@ -119,7 +119,7 @@ func TestLesCachesDeLaVersionDAvantServentEncore(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if got := completerNatif(c.ligne, c.m, false).Items; !reflect.DeepEqual(got, c.attendu) {
+			if got := completerNatif(c.ligne, c.m, mode{}).Items; !reflect.DeepEqual(got, c.attendu) {
 				t.Errorf("caches d'avant : %+v\nattendu %+v", got, c.attendu)
 			}
 			if *n != 1 {
@@ -133,7 +133,7 @@ func TestLesCachesDeLaVersionDAvantServentEncore(t *testing.T) {
 				t.Fatalf("%s n'a pas été écrit", c.index)
 			}
 			os.Remove(filepath.Join(pm.CacheDir(), "warm.stamp"))
-			if got := completerNatif(c.ligne, c.m, false).Items; !reflect.DeepEqual(got, c.attendu) {
+			if got := completerNatif(c.ligne, c.m, mode{}).Items; !reflect.DeepEqual(got, c.attendu) {
 				t.Errorf("catalogue trié : %+v\nattendu %+v", got, c.attendu)
 			}
 			if *n != 1 {

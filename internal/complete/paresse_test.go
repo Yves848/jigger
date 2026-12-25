@@ -62,7 +62,7 @@ func TestVerbesEtOptionsNeChargentAucunCatalogue(t *testing.T) {
 		{"winget ins", winget.New()},
 		{"scoop update --", scoop.New()},
 	} {
-		if res := completerNatif(c.ligne, sansCatalogue{c.m, t}, false); len(res.Items) == 0 {
+		if res := completerNatif(c.ligne, sansCatalogue{c.m, t}, mode{}); len(res.Items) == 0 {
 			t.Errorf("%q : aucun candidat", c.ligne)
 		}
 	}
@@ -72,7 +72,7 @@ func TestVerbesEtOptionsNeChargentAucunCatalogue(t *testing.T) {
 		sansCatalogue{winget.New(), t}, sansCatalogue{scoop.New(), t},
 	}
 	for _, ligne := range []string{"jg ", "jg inst", "jg source "} {
-		if res := completerFacade(ligne, dispo, false); len(res.Items) == 0 {
+		if res := completerFacade(ligne, dispo, mode{}); len(res.Items) == 0 {
 			t.Errorf("%q : aucun candidat", ligne)
 		}
 	}
@@ -82,11 +82,11 @@ func TestVerbesEtOptionsNeChargentAucunCatalogue(t *testing.T) {
 // demande leur catalogue qu'aux gestionnaires qui ont le verbe.
 func TestFacadeNeChargeQueLesGestionnairesDuVerbe(t *testing.T) {
 	compterWarm(t)
-	completerFacade("jg list ", []pm.Manager{sansCatalogue{brew.New(), t}, sansCatalogue{winget.New(), t}}, false)
+	completerFacade("jg list ", []pm.Manager{sansCatalogue{brew.New(), t}, sansCatalogue{winget.New(), t}}, mode{})
 
 	// « cleanup » n'existe pas chez winget ; « pin » n'existe pas chez yay.
 	charge := &fauxCharge{Manager: brew.New()}
-	completerFacade("jg pin ", []pm.Manager{sansCatalogue{pacman.New("yay"), t}, charge}, false)
+	completerFacade("jg pin ", []pm.Manager{sansCatalogue{pacman.New("yay"), t}, charge}, mode{})
 	if charge.n != 1 {
 		t.Errorf("brew : %d chargement(s), attendu 1", charge.n)
 	}
@@ -140,19 +140,19 @@ func TestUnCatalogueNonChargeEstQuandMemeSurveille(t *testing.T) {
 			}
 
 			ecrire(0)
-			completerNatif(c.ligne, c.m, false)
+			completerNatif(c.ligne, c.m, mode{})
 			if *n != 0 {
 				t.Errorf("cache frais : %d réchauffement(s) demandé(s), attendu 0", *n)
 			}
 
 			ecrire(48 * time.Hour)
-			completerNatif(c.ligne, c.m, false)
+			completerNatif(c.ligne, c.m, mode{})
 			if *n != 1 {
 				t.Errorf("%q, cache périmé : %d réchauffement(s) demandé(s), attendu 1", c.ligne, *n)
 			}
 
 			ecrire(48 * time.Hour)
-			completerFacade("jg ", []pm.Manager{c.m}, false)
+			completerFacade("jg ", []pm.Manager{c.m}, mode{})
 			if *n != 2 {
 				t.Errorf("« jg », cache périmé : %d réchauffement(s) demandé(s), attendu 2", *n)
 			}
@@ -165,7 +165,7 @@ func TestUnCatalogueNonChargeEstQuandMemeSurveille(t *testing.T) {
 				if err := os.Remove(filepath.Join(pm.CacheDir(), f)); err != nil {
 					t.Fatal(err)
 				}
-				completerNatif(c.ligne, c.m, false)
+				completerNatif(c.ligne, c.m, mode{})
 				if *n != avant+1 {
 					t.Errorf("%s absent : %d réchauffement(s) demandé(s), attendu 1", f, *n-avant)
 				}
@@ -180,7 +180,7 @@ func TestUnCatalogueNonChargeEstQuandMemeSurveille(t *testing.T) {
 				if err := os.Chtimes(filepath.Join(pm.CacheDir(), f), vieux, vieux); err != nil {
 					t.Fatal(err)
 				}
-				completerNatif(c.ligne, c.m, false)
+				completerNatif(c.ligne, c.m, mode{})
 				if *n != avant+1 {
 					t.Errorf("%s périmé, seul (%d) : aucun réchauffement demandé", f, i)
 				}

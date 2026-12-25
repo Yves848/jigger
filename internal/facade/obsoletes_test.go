@@ -106,10 +106,18 @@ func TestTotalDesObsoletes(t *testing.T) {
 	}
 }
 
+// nommeur ne met à jour que ce qu'on lui nomme, comme un plugin qui déclare « {arg} ».
+type nommeur struct{ brew.Manager }
+
+func (nommeur) Cmd() string { return "nommeur" }
+func (nommeur) Verbs() map[pm.Verb]pm.Binding {
+	return map[pm.Verb]pm.Binding{"upgrade": {Native: []string{"upgrade", pm.MarqueurUn}}}
+}
+
 // La commande proposée doit faire ce que le total annonce : tout mettre à jour. Elle se tait
 // dès qu'un gestionnaire qu'elle lancerait ne sait pas le faire sans qu'on nomme un paquet.
 func TestCommandeDeMiseAJour(t *testing.T) {
-	b, s, w := brew.Manager{}, scoop.Manager{}, winget.Manager{}
+	b, s, w, n := brew.Manager{}, scoop.Manager{}, winget.Manager{}, nommeur{}
 	de := func(pms ...string) (rows []pm.Package) {
 		for _, p := range pms {
 			rows = append(rows, pm.Package{Name: "x", PM: p})
@@ -127,9 +135,10 @@ func TestCommandeDeMiseAJour(t *testing.T) {
 		{"brew met tout à jour", de("brew"), nil, "", []pm.Manager{b}, "jg upgrade"},
 		{"scoop aussi", de("scoop", "brew"), nil, "", []pm.Manager{s, b}, "jg upgrade"},
 		{"la restriction se garde", de("scoop"), nil, "scoop", []pm.Manager{s, b}, "jg upgrade --pm scoop"},
-		{"winget veut un nom", de("winget"), nil, "", []pm.Manager{w}, ""},
-		{"… même sans rien à lui", de("scoop"), nil, "", []pm.Manager{s, w}, ""},
-		{"… mais pas si on l'écarte", de("scoop"), nil, "scoop", []pm.Manager{s, w}, "jg upgrade --pm scoop"},
+		{"winget aussi", de("winget", "scoop"), nil, "", []pm.Manager{w, s}, "jg upgrade"},
+		{"un plugin veut un nom", de("nommeur"), nil, "", []pm.Manager{n}, ""},
+		{"… même sans rien à lui", de("scoop"), nil, "", []pm.Manager{s, n}, ""},
+		{"… mais pas si on l'écarte", de("scoop"), nil, "scoop", []pm.Manager{s, n}, "jg upgrade --pm scoop"},
 		{"liste restreinte par un argument", de("brew"), []string{"--cask"}, "", []pm.Manager{b}, ""},
 		{"un gestionnaire liste sans savoir mettre à jour", de("brew", "mespa"), nil, "", []pm.Manager{b}, ""},
 		{"personne", nil, nil, "", nil, ""},
