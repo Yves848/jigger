@@ -11,6 +11,13 @@ lives in the git history.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Under zsh, a build installed with `brew install --HEAD` always has its popup.** Its version
+  is `HEAD-<commit>`, and the plugin compared the digits of the commit with the version it
+  requires: some builds were refused as too old, others were not. A version that is not a
+  number is now accepted as a development build. PowerShell already accepted it. (#229)
+
 ## [v0.23.0] — 2026-12-24
 
 The popup, redrawn, and ten times faster on a large catalog. It shows up at every keystroke,
