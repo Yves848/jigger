@@ -668,6 +668,54 @@ suite_partout_choix() {
   check "après ↓ et une lettre, aussi"    "$(partout_recu $'T:brew install plan\e[B9\n')"      'install plan9port'
 }
 
+# Un nom que le gestionnaire accepte part tel qu'il a été tapé (#211).
+noms_rc() {
+  local dir=${TMPDIR:-/tmp}/jigger-zpty-noms
+  mkdir -p $dir/local $dir/Cellar/node-sass/1.0
+  print -rl -- gnupg kubectl-ai kubernetes-cli node node-sass python-argcomplete python@3.15 wget > $dir/formulae
+  print -rl -- gpg-suite > $dir/casks
+  print -rl -- $'gpg\tF>gnupg' $'kubectl\tF>kubernetes-cli' $'python\tF>python@3.15' > $dir/brew-aliases
+  print -rl -- 'extra baobab 50-1' 'extra gnome-2048 50-1' 'extra gdm 50-1' > $dir/pacman-sync
+  print -rl -- '#jigger-tri-1' $'gnome\tbaobab gdm' > $dir/pacman-groupes
+  print -rl -- '#jigger-tri-1' > $dir/pacman-fournis
+  _jigger_rc $1 "export JIGGER_CACHE_DIR=$dir HOMEBREW_PREFIX=$dir JIGGER_PACMAN_LOCAL=$dir/local JIGGER_SUDO=0
+pacman() { print -r -- \"CMD:[\$*]\" }"
+}
+# recu rend ce que la commande a reçu, entre chevrons : « install python » est aussi le début
+# de « install python-argcomplete ».
+recu() { print -r -- "<$(partout_recu "$@")>" }
+
+suite_nom_entier() {
+  local out rc=${TMPDIR:-/tmp}/jigger-zpty-noms.zsh
+  noms_rc $rc
+
+  print -r -- "→ un alias, un groupe : affichés avec ce qu'ils désignent, et lancés tels quels"
+  out=$(visible "$(jigger_etapes $rc 'T:brew install python')")
+  check "le popup dit ce qu'est l'alias"  "$out" '→ python@3.15'
+  out=$(visible "$(jigger_etapes $rc 'T:pacman -S gnome')")
+  check "et ce qu'est le groupe"          "$out" 'groupe de 2 paquets'
+  check "brew install python"             "$(recu $'T:brew install python\n')"          '<install python>'
+  check "brew install gpg"                "$(recu $'T:brew install gpg\n')"             '<install gpg>'
+  check "brew install kubectl"            "$(recu $'T:brew install kubectl\n')"         '<install kubectl>'
+  check "pacman -S gnome"                 "$(recu $'T:pacman -S gnome\n')"              '<-S gnome>'
+}
+
+suite_nom_absent() {
+  local out rc=${TMPDIR:-/tmp}/jigger-zpty-noms.zsh
+  noms_rc $rc
+
+  print -r -- "→ un paquet connu, qui n'est pas installé"
+  out=$(visible "$(jigger_etapes $rc 'T:brew uninstall node')")
+  check "le pied le dit"                  "$out" "« node » n'est pas installé  ↓ parcourir"
+  check "⏎ laisse la ligne"               "$(recu $'T:brew uninstall node\n')"          '<uninstall node>'
+  check "↓ ⏎ choisit"                     "$(recu $'T:brew uninstall node\e[B\n')"      '<uninstall node-sass>'
+
+  print -r -- "→ les témoins : ⏎ complète toujours un nom commencé, et une sous-commande"
+  check "brew install wget"               "$(recu $'T:brew install wget\n')"            '<install wget>'
+  check "brew install python-"             "$(recu $'T:brew install python-\n')"         '<install python-argcomplete>'
+  check "brew u"                          "$(recu $'T:brew u\n')"                       '<uninstall>'
+}
+
 suite_prompt() {
   local out
 
@@ -847,6 +895,24 @@ FINCAS
             _jigger_utilisable 2>/dev/null; c=\$?
             print \$a\$b\$c" 2>/dev/null)
   check "verdict negatif borne a la ligne, binaire repris a la suivante" "$rejoue" '110'
+
+  print -r -- "→ une version qui n'est pas un nombre est une compilation de developpement (#229)"
+  # `brew install --HEAD` donne « HEAD-<commit> ». is-at-least en comparait les chiffres : le
+  # verdict dependait du commit. 9c0b8ec et 0bfc42b etaient refuses, ba2a5ce passait. Les
+  # numeros, eux, doivent rester compares : 0.10.0 garde le refus, « (dev …) » compris.
+  local faux=${TMPDIR:-/tmp}/jigger-zpty-version.$$
+  local annonce attendu
+  for annonce attendu in \
+      'HEAD-9c0b8ec' 0  'HEAD-0bfc42b' 0  'HEAD-ba2a5ce' 0 \
+      '0.11.0' 0  '0.10.0' 1  '0.10.0 (dev 9c0b8ec)' 1; do
+    print -rl -- '#!/bin/sh' "[ \"\$1\" = --version ] && echo 'jigger $annonce'" 'exit 0' > $faux
+    chmod +x $faux
+    arme=$(env -i HOME=$HOME PATH=/usr/bin:/bin JIGGER_BIN=$faux zsh -f -c \
+           "source $root/shell/jigger.plugin.zsh
+            _jigger_utilisable 2>/dev/null; print \"rc=\$?\"" 2>/dev/null)
+    check "« jigger $annonce » : $( (( attendu )) && print refuse || print accepte )" "$arme" "rc=$attendu"
+  done
+  rm -f $faux
 
   print -r -- "→ le greffon se charge et sert sous « setopt nounset » (#205)"
   # Sous nounset, lire une variable absente est une erreur : au chargement, elle interrompt
@@ -1031,7 +1097,7 @@ bilan() {
 # Les parties de la suite ne partagent rien : chacune ouvre ses propres pseudo-terminaux et
 # pose ses fichiers dans son TMPDIR. Elles se jouent donc en même temps — la suite passe son
 # temps à attendre des touches, pas à calculer — et leurs sorties s'impriment dans l'ordre.
-local -a parties=(reglages affichage navigation entree partout partout_choix prompt obsoletes selection chargement collage_balise collage_nu)
+local -a parties=(reglages affichage navigation entree partout partout_choix nom_entier nom_absent prompt obsoletes chargement collage_balise collage_nu)
 
 suite() {
   local banc partie

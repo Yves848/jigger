@@ -3,6 +3,7 @@ package complete
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -110,19 +111,20 @@ func TestUnCatalogueNonChargeEstQuandMemeSurveille(t *testing.T) {
 		m        pm.Manager
 		ligne    string
 		fichiers []string // les listes, puis le catalogue trié qui en est tiré
+		renvois  []string // refaits avec les listes : leur absence compte, pas leur âge
 	}{
-		{"brew", brew.New(), "brew ", []string{"formulae", "casks", "brew-index"}},
-		{"yay", pacman.New("yay"), "yay ", []string{"pacman-sync", "aur-names", "yay-index"}},
-		{"pacman", pacman.New("pacman"), "pacman ", []string{"pacman-sync", "pacman-index"}},
-		{"winget", winget.New(), "winget ", []string{"winget-installed", "winget-index"}},
-		{"plugin", plug, "plug ", []string{"plugin-plug-catalog", "plugin-plug-installed", "plugin-plug-index"}},
+		{"brew", brew.New(), "brew ", []string{"formulae", "casks", "brew-noms-index"}, []string{"brew-aliases"}},
+		{"yay", pacman.New("yay"), "yay ", []string{"pacman-sync", "aur-names", "yay-noms-index"}, []string{"pacman-groupes", "pacman-fournis"}},
+		{"pacman", pacman.New("pacman"), "pacman ", []string{"pacman-sync", "pacman-noms-index"}, []string{"pacman-groupes", "pacman-fournis"}},
+		{"winget", winget.New(), "winget ", []string{"winget-installed", "winget-index"}, nil},
+		{"plugin", plug, "plug ", []string{"plugin-plug-catalog", "plugin-plug-installed", "plugin-plug-index"}, nil},
 	} {
 		t.Run(c.nom, func(t *testing.T) {
 			n := compterWarm(t)
 			ecrire := func(age time.Duration) {
 				t.Helper()
 				os.Remove(filepath.Join(pm.CacheDir(), "warm.stamp"))
-				for _, f := range c.fichiers {
+				for _, f := range slices.Concat(c.renvois, c.fichiers) {
 					ecrire := pm.Store
 					if strings.HasSuffix(f, "-index") {
 						ecrire = pm.StoreTrie
@@ -153,6 +155,20 @@ func TestUnCatalogueNonChargeEstQuandMemeSurveille(t *testing.T) {
 			completerFacade("jg ", []pm.Manager{c.m}, false)
 			if *n != 2 {
 				t.Errorf("« jg », cache périmé : %d réchauffement(s) demandé(s), attendu 2", *n)
+			}
+
+			// Un jigger d'avant n'écrivait pas les renvois : ses listes, encore fraîches, ne
+			// doivent pas faire attendre un jour les alias et les groupes.
+			for _, f := range c.renvois {
+				ecrire(0)
+				avant := *n
+				if err := os.Remove(filepath.Join(pm.CacheDir(), f)); err != nil {
+					t.Fatal(err)
+				}
+				completerNatif(c.ligne, c.m, false)
+				if *n != avant+1 {
+					t.Errorf("%s absent : %d réchauffement(s) demandé(s), attendu 1", f, *n-avant)
+				}
 			}
 
 			// Chaque fichier compte. Le catalogue trié, surtout : `warm` le réécrit même quand

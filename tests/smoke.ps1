@@ -343,6 +343,35 @@ check 'jg existe'                       ($null -ne $alias) $true
 check 'jg désigne le binaire du module' $def $env:JIGGER_BIN
 check 'jg vient bien du module'         $src 'jigger'
 
+section 'une version qui n''est pas un nombre est une compilation de développement (#229)'
+# `brew install --HEAD` donne « HEAD-<commit> », que [version] ne sait pas lire. Un pwsh
+# fils par cas : la vérification se fait au chargement du module. L'alias jg est posé juste
+# après elle ; sa présence dit donc que le binaire a été accepté.
+$binInitial = $env:JIGGER_BIN
+$faux = Join-Path $cache $(if ($IsWindows) { 'faux-jigger.cmd' } else { 'faux-jigger' })
+$env:JIGGER_MODULE_SONDE = $module
+$env:JIGGER_BIN = $faux
+try {
+    foreach ($cas in @(
+            @('HEAD-9c0b8ec', 'accepté'), @('HEAD-ba2a5ce', 'accepté'),
+            @('0.11.0', 'accepté'), @('0.10.0', 'refusé'))) {
+        if ($IsWindows) {
+            Set-Content -Path $faux -Value "@if `"%1`"==`"--version`" echo jigger $($cas[0])"
+        } else {
+            Set-Content -Path $faux -Value "#!/bin/sh`n[ `"`$1`" = --version ] && echo 'jigger $($cas[0])'`nexit 0"
+            chmod +x $faux
+        }
+        $verdict = & pwsh -NoProfile -Command '
+            Import-Module $env:JIGGER_MODULE_SONDE -Force -WarningAction SilentlyContinue
+            [Console]::Out.Write($(if (Get-Alias jg -ErrorAction SilentlyContinue) { "oui" } else { "non" }))
+        '
+        check "« jigger $($cas[0]) » est $($cas[1])" $verdict $(if ($cas[1] -eq 'accepté') { 'oui' } else { 'non' })
+    }
+} finally {
+    $env:JIGGER_BIN = $binInitial
+    $env:JIGGER_MODULE_SONDE = $null
+}
+
 section 'la sortie de `jigger render` est décodée'
 # Catalogue fabriqué : la suite ne dépend ni de winget, ni de ce qui est installé sur la
 # machine. C'est le même fichier que `jigger warm` écrirait.

@@ -52,6 +52,12 @@ type Result struct {
 	// frappe —, et ⏎ ne doit donc jamais en prendre un de lui-même (cf. CompletePartout).
 	Partout bool
 
+	// NomEntier dit que le mot est le nom d'un paquet connu, mais qu'il n'est pas parmi les
+	// candidats : la ligne ne vise que des installés, et il n'en est pas un. Le candidat de
+	// tête ne fait que commencer pareil — `brew uninstall node` proposait node-sass, et ⏎ le
+	// désinstallait. Un nom entier part donc tel qu'il a été tapé (#211, ADR-0014).
+	NomEntier bool
+
 	// subBrut est la sous-commande telle qu'elle a été TAPÉE. Sub, lui, est minusculé —
 	// c'est ce que les tables des gestionnaires attendent. La distinction ne servait à
 	// rien tant que toutes les sous-commandes étaient en minuscules ; elle est devenue
@@ -133,7 +139,7 @@ func estFacade(mot string) bool {
 type mode struct {
 	regex   bool // le mot est une expression rationnelle
 	partout bool // le mot peut se trouver n'importe où dans le nom
-	tout    bool // `upgrade` propose tous les installés
+	tout    bool // proposer aussi ce qu'une ligne sans mot tait
 }
 
 func (o mode) filtre(mot string) Filtre {
@@ -150,8 +156,8 @@ func chercherDans(m pm.Manager) func(pm.Recherche) *pm.Catalog {
 // le gestionnaire qu'elle nomme.
 func Complete(line string) Result { return CompleteAvec(line, false) }
 
-// SansRestriction est Complete sans la réduction aux paquets en retard : la même ligne, tous
-// les installés.
+// SansRestriction est Complete avec tout ce qu'une ligne sans mot ne propose pas : les
+// installés qui ne sont pas en retard, et les renvois (cf. pm.Renvoi).
 func SansRestriction(line string) Result {
 	premier, _, _ := strings.Cut(strings.TrimSpace(line), " ")
 	if estFacade(premier) {
@@ -313,9 +319,9 @@ func completeFacade(line string, dispo []pm.Manager, charger func(pm.Manager, pm
 		if !ok || liaison.Pool == pm.PoolAucun {
 			continue
 		}
-		v := vivier{filtre: filtre, seulInstalles: liaison.Pool == pm.PoolInstalles}
+		v := vivier{filtre: filtre, seulInstalles: liaison.Pool == pm.PoolInstalles, tout: o.tout}
 		seulInstalles = seulInstalles && v.seulInstalles
-		v.reduire(m, res.Sub, o.tout)
+		v.reduire(m, res.Sub)
 		cat := charger(m, v.recherche())
 		if cat == nil {
 			continue
@@ -332,6 +338,9 @@ func completeFacade(line string, dispo []pm.Manager, charger func(pm.Manager, pm
 		return pm.LessFold(res.Items[i].Name, res.Items[j].Name)
 	})
 	res.Items = ranger(res.Items, word, seulInstalles)
+	for _, cat := range res.catsParPM {
+		res.NomEntier = res.NomEntier || nomEntier(cat, word, res.Items)
+	}
 	return res
 }
 
@@ -446,11 +455,12 @@ func completeWith(line string, m pm.Manager, charger func(pm.Recherche) *pm.Cata
 		}
 	default: // paquet
 		res.Catalogue, res.Partout, res.filtre = true, o.partout, filtre
-		v := vivier{filtre: filtre, seulInstalles: m.InstalledOnly(sub)}
-		v.reduire(m, sub, o.tout)
+		v := vivier{filtre: filtre, seulInstalles: m.InstalledOnly(sub), tout: o.tout}
+		v.reduire(m, sub)
 		cat := charger(v.recherche())
 		res.cat = cat
 		res.Items, res.Restreint = ranger(v.candidats(cat, ""), word, v.seulInstalles), v.restreint()
+		res.NomEntier = nomEntier(cat, word, res.Items)
 		if len(res.Items) == 0 {
 			res.Note = cat.Note
 			if res.Note == "" && res.Restreint {

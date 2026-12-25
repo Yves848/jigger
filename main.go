@@ -593,8 +593,9 @@ func runRender(args []string) int {
 	// shell déjà ouvert quand le binaire est mis à jour. Le nouveau s'annonce donc par une
 	// variable — qu'un binaire plus ancien ignore, là où un drapeau inconnu ferait échouer
 	// l'appel et disparaître le popup.
+	sansChoix := os.Getenv("JIGGER_PARTOUT") == "1"
 	var res complete.Result
-	if !*regex && os.Getenv("JIGGER_PARTOUT") == "1" {
+	if !*regex && sansChoix {
 		res = complete.CompletePartout(*line)
 	} else {
 		res = complete.CompleteAvec(*line, *regex)
@@ -662,14 +663,19 @@ func runRender(args []string) int {
 		frame.Empty, frame.Keys = etatVide(res, *regex)
 	}
 
-	// Une liste ordinaire désigne toujours un candidat, le premier à défaut. Une liste de
-	// noms qui contiennent le mot n'en désigne un qu'une fois qu'on y est entré par ↓.
-	choisi := !res.Partout || (*focus && *sel >= 0)
+	// Une liste ordinaire désigne toujours un candidat, le premier à défaut. Deux n'en
+	// désignent un qu'une fois qu'on y est entré par ↓ : celle des noms qui contiennent le mot,
+	// et celle qui ne porte pas le mot alors que c'est un nom entier, donc sans rien à compléter.
+	choisi := (!res.Partout && !res.NomEntier) || (*focus && *sel >= 0)
 
 	left := *line
-	if len(frame.Items) > 0 && !choisi {
+	if len(frame.Items) > 0 && !choisi && sansChoix {
 		frame.Sel, frame.Focused = -1, false
-		frame.Contexte = i18n.Tf("popup.contains", res.Word)
+		cle := "popup.contains"
+		if res.NomEntier {
+			cle = "popup.not_installed"
+		}
+		frame.Contexte = i18n.Tf(cle, res.Word)
 		frame.Keys = []ui.Key{
 			{Key: "↓", Label: i18n.T("popup.browse")},
 			{Key: "^G", Label: i18n.T("popup.close")},
@@ -691,7 +697,8 @@ func runRender(args []string) int {
 	// donc telle quelle. ⇥ insère toujours (`left` ne change pas) : c'est un geste
 	// explicite, et il se défait ; ↓ puis ⏎ aussi, puisque le focus est un choix.
 	//
-	// Et jamais quand rien n'est choisi dans une liste de noms qui contiennent le mot.
+	// Et jamais quand la liste ne désigne rien. Un greffon qui ne connaît pas sel=-1 y lit quand
+	// même enter=0 : la ligne part telle quelle, chez lui aussi.
 	enter := (*focus || res.Word != "") && (choisi || len(frame.Items) == 0)
 
 	fmt.Printf("count=%d\tsel=%d\texec=%s\tenter=%s\tleft=%s\n",
@@ -800,7 +807,7 @@ func runPick(line string) int {
 	appliquerProfil(termenv.NewOutput(tty.Out).Profile)
 
 	model := ui.New(res.Title(), res)
-	if res.Restreint {
+	if res.Restreint || (res.Catalogue && res.Word == "") {
 		// Le résultat complet prend la suite : c'est son catalogue qui sait insérer un
 		// paquet que la première liste ne montrait pas.
 		res = complete.SansRestriction(line)

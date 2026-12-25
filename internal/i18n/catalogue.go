@@ -22,10 +22,16 @@ var catalogue = map[string][nbLangues]string{
 	"popup.empty": {"nothing to suggest", "rien à proposer"},
 	// Aucun paquet en retard : « connue », parce que la liste date de la dernière vérification,
 	// et l'issue, parce que les autres installés restent proposés à qui tape leur nom.
-	"popup.no_update":  {"no known update — type a name", "aucune mise à jour connue — tape un nom"},
-	"popup.nostart":    {"nothing starts with \"%s\"", "rien ne commence par « %s »"},
-	"popup.nowhere":    {"no name contains \"%s\"", "aucun nom ne contient « %s »"},
-	"popup.contains":   {"contains \"%s\"", "contient « %s »"},
+	"popup.no_update": {"no known update — type a name", "aucune mise à jour connue — tape un nom"},
+	"popup.nostart":   {"nothing starts with \"%s\"", "rien ne commence par « %s »"},
+	"popup.nowhere":   {"no name contains \"%s\"", "aucun nom ne contient « %s »"},
+	"popup.contains":  {"contains \"%s\"", "contient « %s »"},
+	// Le mot est le nom d'un paquet connu, mais pas d'un paquet installé, seul proposé ici :
+	// les candidats commencent pareil, et aucun n'est désigné.
+	"popup.not_installed": {"\"%s\" is not installed", "« %s » n'est pas installé"},
+	// Ce que désigne un nom qui n'est pas celui d'un paquet, à la place de la version.
+	"popup.group":      {"group of %d packages", "groupe de %d paquets"},
+	"popup.group_one":  {"group of 1 package", "groupe d'un paquet"},
 	"popup.nomatch":    {"nothing matches \"%s\"", "rien ne correspond à « %s »"},
 	"popup.badpattern": {"invalid pattern: \"%s\"", "motif invalide : « %s »"},
 	// Ce que ^R fera, dans la bordure basse d'un cadre vide : l'issue, pas le mécanisme.
@@ -256,6 +262,7 @@ var catalogue = map[string][nbLangues]string{
 	"cli.flag_color":    {"color profile: auto|never|16|256|truecolor", "profil couleur : auto|never|16|256|truecolor"},
 	"cli.flag_focus":    {"the popup owns the keyboard: arrows go to it", "le popup a le clavier : les flèches lui reviennent"},
 	"cli.warm_failed":   {"jigger warm (%s): %v\n", "jigger warm (%s) : %v\n"},
+	"cli.warm_no_alias": {"no package alias found in %s", "aucun alias de paquet trouvé dans %s"},
 	"cli.prompt_failed": {"jigger prompt --refresh:", "jigger prompt --refresh :"},
 
 	// Les deux erreurs du paquet prompt (internal/prompt/status.go) : elles ressortent
