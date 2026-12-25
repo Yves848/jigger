@@ -9,6 +9,7 @@ import (
 	"github.com/muesli/termenv"
 
 	"gitlab.yg-devworks.com/yves/jigger/internal/complete"
+	"gitlab.yg-devworks.com/yves/jigger/internal/i18n"
 	"gitlab.yg-devworks.com/yves/jigger/internal/pm"
 )
 
@@ -297,6 +298,25 @@ func TestLePiedDitCeQueLaListeContient(t *testing.T) {
 			if lipgloss.Width(l) != c.largeur+2 {
 				t.Errorf("largeur %d : ligne de %d colonnes : %s", c.largeur, lipgloss.Width(l), l)
 			}
+		}
+	}
+}
+
+// À la place de la version, ce que désigne un nom qui n'est pas celui d'un paquet.
+func TestUnRenvoiDitCeQuIlDesigne(t *testing.T) {
+	t.Setenv("JIGGER_LANG", "en")
+	i18n.Recharger()
+	t.Cleanup(i18n.Recharger)
+	for want, it := range map[string]complete.Item{
+		"→ python@3.15  ":            {Name: "python", Badge: pm.BadgeFormula, Renvoi: pm.Renvoi{Vers: "python@3.15"}},
+		"→ gnupg  ●":                 {Name: "gpg", Badge: pm.BadgeFormula, Installed: true, Renvoi: pm.Renvoi{Vers: "gnupg"}},
+		"→ jdk-openjdk, jdk21":       {Name: "java", Badge: pm.BadgeRepo, Renvoi: pm.Renvoi{Vers: "jdk-openjdk jdk21"}},
+		"group of 60 packages":       {Name: "gnome", Badge: pm.BadgeRepo, Renvoi: pm.Renvoi{Groupe: 60}},
+		"group of 1 package  ●  yay": {Name: "seul", Badge: pm.BadgeRepo, Installed: true, PM: "yay", Renvoi: pm.Renvoi{Groupe: 1}},
+	} {
+		out := visible(Frame{Items: []complete.Item{it, {Name: "z", PM: map[bool]string{true: "brew"}[it.PM != ""]}}}.Render())
+		if !strings.Contains(out, it.Name) || !strings.Contains(out, want) {
+			t.Errorf("« %s » absent du cadre :\n%s", want, out)
 		}
 	}
 }

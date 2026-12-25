@@ -10,6 +10,7 @@ import (
 	"github.com/muesli/termenv"
 
 	"gitlab.yg-devworks.com/yves/jigger/internal/complete"
+	"gitlab.yg-devworks.com/yves/jigger/internal/i18n"
 	"gitlab.yg-devworks.com/yves/jigger/internal/pm"
 )
 
@@ -263,7 +264,11 @@ func (f Frame) renderRow(it complete.Item, selected, avecPM bool, description st
 	// nom entièrement (#156) — or le nom est ce qui sera inséré ; le contexte n'est
 	// qu'une aide à choisir. La moitié de la ligne lui suffit, et `tronquer` ne touche
 	// rien qui tienne déjà.
-	version := tronquer(it.Version, f.rowWidth()/2)
+	contexte := it.Version
+	if !it.Renvoi.Aucun() {
+		contexte = designe(it.Renvoi)
+	}
+	version := tronquer(contexte, f.rowWidth()/2)
 	nouvelle := ""
 	if it.Nouvelle != "" {
 		version, nouvelle = f.versions(it, avecPM)
@@ -433,6 +438,19 @@ func (f Frame) versions(it complete.Item, avecPM bool) (ancienne, nouvelle strin
 		return "", "→ " + nouvelle
 	}
 	return ancienne, fleche + nouvelle
+}
+
+// designe dit ce qu'est un nom qui n'est pas celui d'un paquet : « → python@3.15 », « groupe
+// de 60 paquets ». La flèche seule ne se confond pas avec une mise à jour, dont la version
+// installée précède la nouvelle.
+func designe(rv pm.Renvoi) string {
+	switch rv.Groupe {
+	case 0:
+		return "→ " + strings.Join(strings.Fields(rv.Vers), ", ")
+	case 1:
+		return i18n.T("popup.group_one")
+	}
+	return i18n.Tf("popup.group", rv.Groupe)
 }
 
 // Chaque gestionnaire range ses paquets en deux classes (cf. pm) : la classe ordinaire

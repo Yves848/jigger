@@ -310,13 +310,18 @@ l'AUR. Un nom tapé en entier passe toujours premier, d'où qu'il vienne.
 | `^G` | ferme le popup pour la ligne en cours (`⇥` le rouvre) |
 | `^R` | bascule le filtre entre texte brut et expression rationnelle. Le titre du cadre affiche `[regex]` tant que c'est actif, et la touche retourne à la recherche inverse du shell dès que le popup n'est pas là. Sous PowerShell, un profil qui lie `^R` après l'import la reprend — cf. § 3 |
 
-Cinq choses à savoir, qui font l'essentiel du confort :
+Six choses à savoir, qui font l'essentiel du confort :
 
 - **`⏎` complète, puis exécute — dans la même frappe.** `winget li ⏎` lance
   `winget list` : c'est `⇥` qu'on n'a plus à taper, et cela vaut à tous les niveaux —
   verbe, sous-verbe, option, nom de paquet. Presser `⏎`, c'est dire « pars » : la ligne
   part, complétée si un candidat était désigné, telle quelle sinon. `^G` ferme le popup
   pour la ligne en cours si tu veux exécuter exactement ce que tu as tapé.
+- **Un alias ou un groupe part tel que tapé.** `brew install python` et `pacman -S gnome`
+  nomment quelque chose que le gestionnaire connaît : `⏎` n'y touche pas, et le popup montre ce
+  qu'ils désignent, `→ python@3.15`, `groupe de 58 paquets`. Un nom que fournit un paquet de
+  pacman (`vscode → code`) apparaît une fois tapé en entier. Et `brew uninstall node`, quand
+  seul `node-sass` est installé, ne désigne rien : le cadre dit `« node » n'est pas installé`.
 - **Quand rien ne commence par ton mot, les noms qui le contiennent s'affichent.** `brew
   install player` n'a aucun nom à compléter : le popup montre les 28 qui contiennent
   « player », avec `–/28` dans le coin et `contient « player »` en bas. Aucun n'est choisi :

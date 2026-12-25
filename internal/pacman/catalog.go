@@ -29,8 +29,9 @@ const (
 )
 
 // fichierCatalogue rend le cache fusionné d'un fournisseur. Deux fichiers distincts : le
-// catalogue de pacman ne contient QUE les dépôts, celui de yay y ajoute l'AUR.
-func fichierCatalogue(cmd string) string { return cmd + "-index" }
+// catalogue de pacman ne contient QUE les dépôts, celui de yay y ajoute l'AUR. Le nom n'est pas
+// celui d'un jigger plus ancien, qui y écrirait sans les groupes (cf. brew.ficIndex).
+func fichierCatalogue(cmd string) string { return cmd + "-noms-index" }
 
 // dossierLocal est la base des paquets installés. Chaque entrée est un répertoire nommé
 // « <nom>-<pkgver>-<pkgrel> ». JIGGER_PACMAN_LOCAL la déplace, pour les tests et le banc de
@@ -44,7 +45,10 @@ func dossierLocal() string {
 
 func veiller(cmd string) {
 	depots, aur := durees()
-	sources := []pm.Source{{Fichier: cacheSync, TTL: depots}}
+	sources := []pm.Source{
+		{Fichier: cacheSync, TTL: depots},
+		{Fichier: ficGroupes, TTL: pm.SansAge}, {Fichier: ficFournis, TTL: pm.SansAge},
+	}
 	if cmd == "yay" {
 		sources = append(sources, pm.Source{Fichier: cacheAUR, TTL: aur})
 	}
@@ -54,7 +58,17 @@ func veiller(cmd string) {
 }
 
 // Charger rend le catalogue entier d'un des deux fournisseurs.
-func Charger(cmd string) *pm.Catalog { return Chercher(cmd, pm.Recherche{}) }
+//
+// Lui seul porte les noms fournis : la façade y cherche ceux qu'on lui donne, sans rien en
+// montrer (cf. ficFournis).
+func Charger(cmd string) *pm.Catalog {
+	cat := Chercher(cmd, pm.Recherche{})
+	for _, l := range lireFiches(ficFournis) {
+		nom, vers, _ := strings.Cut(l, "\t")
+		cat.AjouterRenvoi(nom, pm.BadgeRepo, pm.Renvoi{Vers: vers})
+	}
+	return cat
+}
 
 // Chercher rend la partie du catalogue d'un des deux fournisseurs que demande une frappe,
 // sans jamais lancer pacman : un fichier de cache et un readdir. Un cache périmé est utilisé
@@ -72,10 +86,12 @@ func Chercher(cmd string, r pm.Recherche) *pm.Catalog {
 		if cmd == "yay" {
 			aur, _ = pm.Cached(cacheAUR, aurTTL)
 		}
-		index = pm.NouvelIndex(Fusionner(sync, aur))
+		index = pm.NouvelIndex(Fusionner(sync, aur, lireFiches(ficGroupes)))
 	}
 
-	cat := index.Catalogue(r, lireInstalles(InstallesDe(dossierLocal())))
+	installes := lireInstalles(InstallesDe(dossierLocal()))
+	cat := index.Catalogue(r, installes)
+	renvoyer(index, cat, r, installes)
 	if index.Vide() {
 		// Première utilisation : le réchauffement vient d'être lancé, mais il dure une
 		// seconde ou deux. Mieux vaut le dire que d'annoncer « aucun candidat ».
@@ -91,7 +107,10 @@ func Chercher(cmd string, r pm.Recherche) *pm.Catalog {
 // dépôt, et reçoit son nom qualifié (« extra/rustup ») : c'est ce qui permettra à Insert
 // d'éviter que `yay -S rustup` n'ouvre son menu « dépôt ou AUR ? » au milieu de ce que
 // jigger vient d'insérer.
-func Fusionner(sync, aur []string) []string {
+//
+// Les groupes viennent entre les deux, chacun en « nom<TAB>membres » : `yay -S gnome` prend le
+// groupe avant un paquet de l'AUR du même nom, et le paquet d'un dépôt avant le groupe.
+func Fusionner(sync, aur, groupes []string) []string {
 	dansAUR := make(map[string]bool, len(aur))
 	for _, nom := range aur {
 		dansAUR[nom] = true
@@ -110,6 +129,10 @@ func Fusionner(sync, aur []string) []string {
 			qualifie = depot + "/" + nom
 		}
 		lignes = append(lignes, pm.LigneIndex(nom, pm.BadgeRepo, qualifie))
+	}
+	for _, l := range groupes {
+		nom, membres, _ := strings.Cut(l, "\t")
+		lignes = append(lignes, pm.LigneGroupe(nom, pm.BadgeRepo, len(strings.Fields(membres))))
 	}
 	for _, nom := range aur {
 		lignes = append(lignes, pm.LigneIndex(nom, pm.BadgeAUR, ""))
@@ -138,7 +161,7 @@ func lireInstalles(lignes []string) []pm.Installe {
 // C'est le chemin complet — fusion, tri, lecture —, tel que la production le déroule en deux
 // temps.
 func NewCatalog(sync, aur, installes []string) *pm.Catalog {
-	return pm.NouvelIndex(Fusionner(sync, aur)).Catalogue(pm.Recherche{}, lireInstalles(installes))
+	return pm.NouvelIndex(Fusionner(sync, aur, nil)).Catalogue(pm.Recherche{}, lireInstalles(installes))
 }
 
 // CoupeSync lit une ligne de `pacman -Sl` : « core acl 2.4.0-1 [installed] ». Une ligne

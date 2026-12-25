@@ -1,11 +1,12 @@
 package brew
 
 import (
-	"gitlab.yg-devworks.com/yves/jigger/internal/config"
+	"errors"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"gitlab.yg-devworks.com/yves/jigger/internal/config"
 	"gitlab.yg-devworks.com/yves/jigger/internal/pm"
 )
 
@@ -82,7 +83,8 @@ func (Manager) Veiller() { veiller() }
 func ttlCatalogue() time.Duration { return config.Duree("brew_ttl", 24*time.Hour) }
 
 // Insert ajoute `--cask` derrière install/reinstall pour un cask pur — sans quoi brew
-// refuse la commande (« use --cask ») —, sauf si la ligne tranche déjà.
+// refuse la commande (« use --cask ») —, sauf si la ligne tranche déjà. Un alias part tel
+// quel : brew sait seul ce qu'il désigne.
 func (Manager) Insert(cat *pm.Catalog, sub, prefix, name string) string {
 	if sub != "install" && sub != "reinstall" {
 		return name
@@ -90,7 +92,7 @@ func (Manager) Insert(cat *pm.Catalog, sub, prefix, name string) string {
 	if strings.Contains(prefix, "--cask") || strings.Contains(prefix, "--formula") {
 		return name
 	}
-	if cat.Badge(name) == pm.BadgeCask {
+	if cat.Badge(name) == pm.BadgeCask && cat.Renvois[name].Aucun() {
 		return "--cask " + name
 	}
 	return name
@@ -112,6 +114,8 @@ func (Manager) Warm(scope pm.Scope) error {
 	if scope == pm.ScopeAll {
 		ttl = 0
 	}
+	aliases, frais := pm.Cached(ficAliases, ttl)
+	frais = frais && pm.Frais("formulae", ttl) && pm.Frais("casks", ttl)
 	formulae := cachedLines("formulae", ttl, "formulae")
 	casks := cachedLines("casks", ttl, "casks")
 	warmInstalled()
@@ -121,9 +125,13 @@ func (Manager) Warm(scope pm.Scope) error {
 	if len(formulae)+len(casks) == 0 {
 		return nil // brew n'a rien dit : un index vide passerait pour un catalogue à jour
 	}
-	err := pm.StoreTrie(ficIndex, fusionner(formulae, casks))
+	var errAliases error
+	if !frais {
+		aliases, errAliases = warmAliases()
+	}
+	err := pm.StoreTrie(ficIndex, fusionner(formulae, casks, aliases))
 	warmDescriptions()
-	return err
+	return errors.Join(err, errAliases)
 }
 
 // Le gestionnaire déclare ses réglages : l'écran de configuration en dérive sa mise en

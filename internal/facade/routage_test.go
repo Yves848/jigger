@@ -454,3 +454,20 @@ func TestRoutageProtegeIdentifiantWingetAvecEspace(t *testing.T) {
 		t.Fatalf("args = %v, attendu [\"Canon IJ Scan Utility\"] en un seul élément, sans guillemets", cibles[0].Args)
 	}
 }
+
+// `jg install python` : un nom que Homebrew accepte n'est pas inconnu parce qu'il ne figure
+// pas dans sa liste de formules. Il part tel quel, sans --cask pour un ancien nom de cask.
+func TestRoutageDUnRenvoi(t *testing.T) {
+	cat := pm.NewCatalog()
+	cat.Add("python-argcomplete", pm.BadgeFormula)
+	cat.AjouterRenvoi("python", pm.BadgeFormula, pm.Renvoi{Vers: "python@3.15"})
+	cat.AjouterRenvoi("cursor", pm.BadgeCask, pm.Renvoi{Vers: "grok-build-app"})
+	cibles, amb, err := Router("install", []string{"python", "cursor"}, "", nil,
+		[]pm.Manager{brew.New(), scoop.New()}, map[string]*pm.Catalog{"brew": cat, "scoop": pm.NewCatalog()})
+	if err != nil || amb != nil || len(cibles) != 1 {
+		t.Fatalf("cibles=%v amb=%v err=%v", cibles, amb, err)
+	}
+	if got := strings.Join(cibles[0].Args, " "); cibles[0].Mgr.Cmd() != "brew" || got != "python cursor" {
+		t.Errorf("%s reçoit %q", cibles[0].Mgr.Cmd(), got)
+	}
+}

@@ -5,7 +5,7 @@
 #   tests/render-golden.sh --verifier   # compare la sortie courante à la référence
 #
 # La sortie du popup est ce que le greffon lit à chaque frappe : elle ne doit pas bouger
-# d'un octet sans qu'on l'ait voulu. Le banc balaie 800 combinaisons — 20 lignes, 5
+# d'un octet sans qu'on l'ait voulu. Le banc balaie 920 combinaisons — 23 lignes, 5
 # largeurs, 4 profils de couleur, avec et sans focus.
 #
 # ── Un catalogue fixe, versionné ──────────────────────────────────────────────────────
@@ -46,10 +46,11 @@ preparer() {
   while read -r chemin; do mkdir -p "$banc/prefix/$chemin"; done < "$source/installes"
   echo '{"version":"26.00","description":"File archiver"}' > "$banc/scoop/buckets/main/bucket/7zip.json"
   printf 'Host archlight\n  HostName 192.0.2.207\nHost pve\n  HostName 192.0.2.8\n' > "$banc/home/.ssh/config"
-  # Les gestionnaires ne répondent qu'à une question, celle des descriptions.
+  # Les gestionnaires ne répondent qu'à ce que `warm` demande toujours : les descriptions, les
+  # alias de Homebrew, les groupes de pacman.
   for nom in brew winget pacman yay; do printf '#!/bin/sh\n' > "$banc/bin/$nom"; done
-  echo "[ \"\$1\" = desc ] && cat '$source/reponses/brew-desc'; exit 0" >> "$banc/bin/brew"
-  echo "[ \"\$1\" = -Ss ] && cat '$source/reponses/pacman-Ss'; exit 0" >> "$banc/bin/pacman"
+  echo "case \"\$1\" in desc) cat '$source/reponses/brew-desc' ;; --cache) echo '$source/reponses/brew-cache' ;; esac" >> "$banc/bin/brew"
+  echo "case \"\$1\" in -Ss) cat '$source/reponses/pacman-Ss' ;; -Sgg) cat '$source/reponses/pacman-Sgg' ;; esac" >> "$banc/bin/pacman"
   chmod +x "$banc"/bin/*
 
   export JIGGER_CACHE_DIR="$banc/cache" JIGGER_CONFIG="$banc/home/config" JIGGER_LANG=fr
@@ -81,7 +82,8 @@ engendrer() {
   for ligne in "brew" "brew inst" "brew install fire" "brew install firefl" "brew uninstall " \
                "brew upgrade " "brew upgrade fire" "brew install refox" "brew install zzq" "brew list --" "winget install Git." \
                "scoop uninstall 7z" "yay -S fire" "yay -Qu " "jg upgrade " \
-               "ssh " "jg" "jg inst" "jg install fire" "jg source "; do
+               "ssh " "jg" "jg inst" "jg install fire" "jg source " \
+               "brew install python" "brew uninstall c4" "pacman -S gnome"; do
     engendrer_ligne "$ligne" > "$banc/sorties/$n" &
     n=$((n + 1))
   done
