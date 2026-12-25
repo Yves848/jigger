@@ -11,6 +11,12 @@ lives in the git history.
 
 ## [Unreleased]
 
+### Fixed
+
+- **With several versions of a Homebrew formula installed, the popup shows the one in use.**
+  It took the last one in alphabetical order: with `9.9` and `10.1` in the Cellar, it showed
+  `9.9`. It now reads the `opt/<name>` link that Homebrew keeps up to date. (#228)
+
 ## [v0.23.0] — 2026-12-24
 
 The popup, redrawn, and ten times faster on a large catalog. It shows up at every keystroke,
