@@ -29,11 +29,15 @@ lives in the git history.
   long value such as `JIGGER_CACHE_DIR` hid the rest of its row. The footer now goes on to a
   second line when it has to, columns always keep a gap, and a long value ends with `…` when
   there is no room for it; while you edit it, the field scrolls inside its column. (#213)
-- **`jg outdated` lists the scoop applications by name**, in the same order on each run. The
-  order used to be random, so two runs could not be compared with `diff`. (#227)
 - **With several versions of a Homebrew formula installed, the popup shows the one in use.**
   It took the last one in alphabetical order: with `9.9` and `10.1` in the Cellar, it showed
   `9.9`. It now reads the `opt/<name>` link that Homebrew keeps up to date. (#228)
+- **`jg outdated` lists the scoop applications by name**, in the same order on each run. The
+  order used to be random, so two runs could not be compared with `diff`. (#227)
+- **Under zsh, a build installed with `brew install --HEAD` always has its popup.** Its version
+  is `HEAD-<commit>`, and the plugin compared the digits of the commit with the version it
+  requires: some builds were refused as too old, others were not. A version that is not a
+  number is now accepted as a development build. PowerShell already accepted it. (#229)
 
 ### Changed
 

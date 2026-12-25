@@ -257,6 +257,9 @@ if (-not (Get-Command $script:Exe -ErrorAction SilentlyContinue)) {
 # qu'un binaire plus ancien ne connaît pas. Celui-ci sortirait alors en erreur, et le
 # popup ne s'afficherait jamais — sans un mot, ce qui est la pire façon de tomber en
 # panne. Un appel au démarrage (~25 ms) suffit à le dire.
+#
+# Une version illisible laisse $version à $null, et le binaire est accepté : c'est voulu.
+# « HEAD-<commit> » (`brew install --HEAD`) est une compilation de développement (#229).
 $script:VersionRequise = [version]'0.11.0'
 $version = $null
 try {
