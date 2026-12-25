@@ -111,9 +111,9 @@ func CommandeDeMiseAJour(rows []pm.Package, args []string, forcePM string) strin
 
 // commandeDeMiseAJour ne propose `jg upgrade` que si la commande tient la promesse du total.
 // Trois cas l'écartent : la liste a été restreinte par un argument (`outdated --cask`), que
-// `upgrade` ne reprendrait pas ; l'un des gestionnaires qu'elle lancerait ne met à jour que
-// ce qu'on lui nomme (winget), et elle s'y arrêterait sur une erreur ; ou l'un de ceux qui
-// ont des mises à jour ne sait pas les faire, et elle n'en dirait rien.
+// `upgrade` ne reprendrait pas ; l'un des gestionnaires qu'elle lancerait prend un nom à la
+// fois sans dire ce qu'il fait sans nom (un plugin qui déclare « {arg} ») ; ou l'un de ceux
+// qui ont des mises à jour ne sait pas les faire, et elle n'en dirait rien.
 func commandeDeMiseAJour(rows []pm.Package, args []string, forcePM string, capables []pm.Manager) string {
 	mgrs, err := filtrerParPM(capables, forcePM)
 	if err != nil || len(mgrs) == 0 || len(args) > 0 {
@@ -121,7 +121,10 @@ func commandeDeMiseAJour(rows []pm.Package, args []string, forcePM string, capab
 	}
 	for _, m := range mgrs {
 		b, ok := m.(pm.Bindings)
-		if !ok || slices.Contains(b.Verbs()["upgrade"].Native, pm.MarqueurUn) {
+		if !ok {
+			return ""
+		}
+		if l := b.Verbs()["upgrade"]; l.SansNom == nil && slices.Contains(l.Native, pm.MarqueurUn) {
 			return ""
 		}
 	}

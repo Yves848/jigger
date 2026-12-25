@@ -17,9 +17,15 @@ func (Manager) Verbs() map[pm.Verb]pm.Binding {
 	return map[pm.Verb]pm.Binding{
 		"install":   {Native: []string{"install", "--id", pm.MarqueurUn, "--exact"}, Pool: pm.PoolCatalogue},
 		"uninstall": {Native: []string{"uninstall", "--id", pm.MarqueurUn, "--exact"}, Pool: pm.PoolInstalles},
-		"upgrade":   {Native: []string{"upgrade", "--id", pm.MarqueurUn}, Pool: pm.PoolInstalles},
-		"list":      {Native: []string{"list"}, Pool: pm.PoolAucun, Parse: parseList},
-		"outdated":  {Native: []string{"list", "--upgrade-available"}, Pool: pm.PoolAucun, Parse: parseOutdated},
+		// Sans nom, tout mettre à jour, comme brew, scoop et yay (#226). Les accords de
+		// licence restent demandés : seul --yes les accepte.
+		"upgrade": {
+			Native:  []string{"upgrade", "--id", pm.MarqueurUn},
+			SansNom: []string{"upgrade", "--all", pm.MarqueurTous},
+			Pool:    pm.PoolInstalles,
+		},
+		"list":     {Native: []string{"list"}, Pool: pm.PoolAucun, Parse: parseList},
+		"outdated": {Native: []string{"list", "--upgrade-available"}, Pool: pm.PoolAucun, Parse: parseOutdated},
 		// search prend une requête, pas un nom de paquet à résoudre au catalogue (cf.
 		// internal/brew/verbs.go pour le détail du raisonnement).
 		"search": {Native: []string{"search", pm.MarqueurTous}, Pool: pm.PoolAucun, Parse: parseSearch},

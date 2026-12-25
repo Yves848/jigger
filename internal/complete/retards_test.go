@@ -86,9 +86,9 @@ func TestUpgradeNeProposeQueLesPaquetsEnRetard(t *testing.T) {
 	} {
 		var res Result
 		if strings.HasPrefix(c.ligne, "jg") {
-			res = completerFacade(c.ligne, []pm.Manager{brew.New()}, c.regex)
+			res = completerFacade(c.ligne, []pm.Manager{brew.New()}, mode{regex: c.regex})
 		} else {
-			res = completerNatif(c.ligne, brew.New(), c.regex)
+			res = completerNatif(c.ligne, brew.New(), mode{regex: c.regex})
 		}
 		if got := lignes(res.Items); got != c.veut {
 			t.Errorf("%q\n  obtenu  %s\n  attendu %s", c.ligne, got, c.veut)
@@ -102,11 +102,11 @@ func TestUpgradeSansListeProposeLesInstalles(t *testing.T) {
 	prefixeBrew(t, parcBrew...)
 	tous := "git 2.55, gitui 0.27, kitty 0.51.0, wget 1.9"
 
-	if got := lignes(completerNatif("brew upgrade ", brew.New(), false).Items); got != tous {
+	if got := lignes(completerNatif("brew upgrade ", brew.New(), mode{}).Items); got != tous {
 		t.Errorf("sans liste : %s", got)
 	}
 	noter(t, "brew", 25*time.Hour, retard("wget", "1.25", "1.26", pm.BadgeFormula))
-	if got := lignes(completerNatif("brew upgrade ", brew.New(), false).Items); got != tous {
+	if got := lignes(completerNatif("brew upgrade ", brew.New(), mode{}).Items); got != tous {
 		t.Errorf("liste de la veille : %s", got)
 	}
 
@@ -119,7 +119,7 @@ func TestUpgradeSansListeProposeLesInstalles(t *testing.T) {
 	noter(t, "brew", 2*time.Hour, retard("wget", "1.25", "1.26", pm.BadgeFormula))
 	os.Remove(filepath.Join(pm.CacheDir(), "warm.stamp"))
 	*n = 0
-	if got := lignes(completerNatif("brew upgrade ", brew.New(), false).Items); got != "wget 1.25 → 1.26" {
+	if got := lignes(completerNatif("brew upgrade ", brew.New(), mode{}).Items); got != "wget 1.25 → 1.26" {
 		t.Errorf("liste de deux heures : %s", got)
 	}
 	if *n != 1 {
@@ -136,7 +136,7 @@ func TestUnPaquetMisAJourQuitteLaListe(t *testing.T) {
 		retard("gitui", "0.27", "0.28", pm.BadgeFormula))
 	voir := func(veut string) {
 		t.Helper()
-		if got := lignes(completerNatif("brew upgrade ", brew.New(), false).Items); got != veut {
+		if got := lignes(completerNatif("brew upgrade ", brew.New(), mode{}).Items); got != veut {
 			t.Errorf("obtenu %s, attendu %s", got, veut)
 		}
 	}
@@ -156,13 +156,13 @@ func TestUnPaquetMisAJourQuitteLaListe(t *testing.T) {
 		t.Fatal(err)
 	}
 	voir("")
-	if res := completerNatif("brew upgrade ", brew.New(), false); res.Note != i18n.T("popup.no_update") {
+	if res := completerNatif("brew upgrade ", brew.New(), mode{}); res.Note != i18n.T("popup.no_update") {
 		t.Errorf("tout est à jour : note %q", res.Note)
 	}
-	if res := completerFacade("jg upgrade ", []pm.Manager{brew.New()}, false); res.Note != i18n.T("popup.no_update") {
+	if res := completerFacade("jg upgrade ", []pm.Manager{brew.New()}, mode{}); res.Note != i18n.T("popup.no_update") {
 		t.Errorf("« jg upgrade », tout est à jour : note %q", res.Note)
 	}
-	if res := completerNatif("brew upgrade zzz", brew.New(), false); res.Note != "" {
+	if res := completerNatif("brew upgrade zzz", brew.New(), mode{}); res.Note != "" {
 		t.Errorf("un mot sans résultat : note %q", res.Note)
 	}
 
@@ -185,16 +185,16 @@ func TestUpgradeChezWingetEtScoop(t *testing.T) {
 	// Les installés ont été relus après la liste : ils la démentent (Vim est déjà à jour).
 	noter(t, "winget", time.Minute, liste...)
 	for _, ligne := range []string{"winget upgrade ", "winget update "} {
-		if got, veut := lignes(completerNatif(ligne, winget.New(), false).Items), "Git.Git 2.55.0 → 2.56.0, Sans.Version 1.0 → 1.1"; got != veut {
+		if got, veut := lignes(completerNatif(ligne, winget.New(), mode{}).Items), "Git.Git 2.55.0 → 2.56.0, Sans.Version 1.0 → 1.1"; got != veut {
 			t.Errorf("%q : obtenu %s, attendu %s", ligne, got, veut)
 		}
 	}
 	// La liste est plus récente que les installés : c'est elle qui sait.
 	noter(t, "winget", -time.Minute, liste...)
-	if got := lignes(completerNatif("winget upgrade v", winget.New(), false).Items); got != "Vim.Vim 9.0 → 9.1" {
+	if got := lignes(completerNatif("winget upgrade v", winget.New(), mode{}).Items); got != "Vim.Vim 9.0 → 9.1" {
 		t.Errorf("liste plus récente que les installés : %s", got)
 	}
-	if got := lignes(completerNatif("winget uninstall v", winget.New(), false).Items); got != "Vim.Vim 9.1" {
+	if got := lignes(completerNatif("winget uninstall v", winget.New(), mode{}).Items); got != "Vim.Vim 9.1" {
 		t.Errorf("winget uninstall : %s", got)
 	}
 
@@ -216,16 +216,16 @@ func TestUpgradeChezWingetEtScoop(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := lignes(completerNatif("scoop update ", scoop.New(), false).Items); got != "7zip 26.00 → 26.01" {
+	if got := lignes(completerNatif("scoop update ", scoop.New(), mode{}).Items); got != "7zip 26.00 → 26.01" {
 		t.Errorf("scoop update : %s", got)
 	}
-	if got := lignes(completerNatif("scoop update f", scoop.New(), false).Items); got != "fd 10.3" {
+	if got := lignes(completerNatif("scoop update f", scoop.New(), mode{}).Items); got != "fd 10.3" {
 		t.Errorf("scoop update f : %s", got)
 	}
 
 	// La façade réunit ; un gestionnaire qui ne sait pas garde tous ses installés.
 	os.Remove(filepath.Join(pm.CacheDir(), "winget-outdated"))
-	got := lignes(completerFacade("jg upgrade ", []pm.Manager{winget.New(), scoop.New()}, false).Items)
+	got := lignes(completerFacade("jg upgrade ", []pm.Manager{winget.New(), scoop.New()}, mode{}).Items)
 	if veut := "7zip 26.00 → 26.01, Git.Git 2.55.0, Sans.Version , Vim.Vim 9.1, Zed.Zed 1.0"; got != veut {
 		t.Errorf("jg upgrade : obtenu %s, attendu %s", got, veut)
 	}
@@ -237,7 +237,7 @@ func TestSansRestrictionRendTousLesInstalles(t *testing.T) {
 	compterWarm(t)
 	prefixeBrew(t, parcBrew...)
 	noter(t, "brew", 0, retard("wget", "1.25", "1.26", pm.BadgeFormula))
-	res := completerNatif("brew upgrade ", brew.New(), false)
+	res := completerNatif("brew upgrade ", brew.New(), mode{})
 	if !res.Restreint {
 		t.Error("la liste réduite aux retards ne le dit pas")
 	}
@@ -245,11 +245,32 @@ func TestSansRestrictionRendTousLesInstalles(t *testing.T) {
 		t.Errorf("obtenu %s, attendu %s", got, veut)
 	}
 	for _, ligne := range []string{"brew upgrade g", "brew uninstall "} {
-		if completerNatif(ligne, brew.New(), false).Restreint {
+		if completerNatif(ligne, brew.New(), mode{}).Restreint {
 			t.Errorf("%q n'est pas une liste réduite", ligne)
 		}
 	}
-	if !reflect.DeepEqual(SansRestriction("brew uninstall ").Items, completerNatif("brew uninstall ", brew.New(), false).Items) {
+	if !reflect.DeepEqual(SansRestriction("brew uninstall ").Items, completerNatif("brew uninstall ", brew.New(), mode{}).Items) {
 		t.Error("« brew uninstall » : les deux réponses diffèrent")
+	}
+}
+
+// brew garde « 9.9 » à côté de « 10.1 », qu'il a mise en service : la ligne courante montre
+// celle-ci, et le paquet n'attend plus rien (#228).
+func TestLaVersionAfficheeEstCelleEnService(t *testing.T) {
+	compterWarm(t)
+	p := prefixeBrew(t, "Cellar/wget/9.9", "Cellar/wget/10.1", "opt")
+	if err := os.Symlink("../Cellar/wget/10.1", filepath.Join(p, "opt", "wget")); err != nil {
+		t.Skipf("liens symboliques indisponibles : %v", err)
+	}
+	noter(t, "brew", 0, retard("wget", "9.9", "10.1", pm.BadgeFormula))
+
+	for ligne, veut := range map[string]string{
+		"brew uninstall ":  "wget 10.1",
+		"brew upgrade ":    "",
+		"brew upgrade wge": "wget 10.1",
+	} {
+		if got := lignes(completerNatif(ligne, brew.New(), mode{}).Items); got != veut {
+			t.Errorf("%q : obtenu %q, attendu %q", ligne, got, veut)
+		}
 	}
 }

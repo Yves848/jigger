@@ -18,6 +18,8 @@ type vivier struct {
 	// sait lesquels attendent ; nil sinon.
 	retards pm.Retards
 	tout    bool // proposer aussi ce qu'une ligne sans mot tait (cf. SansRestriction)
+
+	seuil int // cf. mode.seuil
 }
 
 // reduire demande au gestionnaire ce qui est en retard, si la ligne met à jour des paquets.
@@ -37,6 +39,8 @@ func (v vivier) recherche() pm.Recherche {
 	r.SansRenvois = v.sansRenvois()
 	if v.restreint() {
 		r.Garde = v.enRetard
+	} else if v.filtre.Vide {
+		r.Seuil = v.seuil
 	}
 	return r
 }

@@ -273,7 +273,7 @@ knows it and how to ask that manager for it.
 |---|---|---|---|
 | `install {pkgs}` | `install {pkgs}` | `install --id {pkg} --exact` | `install {pkgs}` |
 | `uninstall {pkgs}` | `uninstall {pkgs}` | `uninstall --id {pkg} --exact` | `uninstall {pkgs}` |
-| `upgrade [pkgs]` | `upgrade [pkgs]` | `upgrade --id {pkg}` | `update {pkgs}` / `update *` |
+| `upgrade [pkgs]` | `upgrade [pkgs]` | `upgrade --id {pkg}` / `upgrade --all` | `update {pkgs}` / `update *` |
 | `list` | `list --versions` | `list` | `list` |
 | `outdated` | `outdated --json=v2` | `list --upgrade-available` | read from disk, no subprocess |
 | `search {q}` | `search {q}` | `search {q}` | `search {q}` |
@@ -282,6 +282,9 @@ knows it and how to ask that manager for it.
 `{pkgs}` for brew and scoop means a single call with every name on it; `{pkg}` for winget
 means one `--id` per call, one call per name. winget only accepts one identifier at a
 time; jigger therefore invokes it once for every name that resolves to it, in sequence.
+
+`jg upgrade` without a name upgrades everything, with every manager present. With winget,
+that is `winget upgrade --all`, which runs the installers one after another.
 
 **Convergent** — the same concept, a different name for each (or for two out of three):
 

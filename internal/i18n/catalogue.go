@@ -73,7 +73,11 @@ var catalogue = map[string][nbLangues]string{
 		"jigger : --pm %s — gestionnaire indisponible pour ce verbe. Disponibles : %s",
 	},
 	"facade.unknown_name": {"jigger: \"%s\" — unknown to %s", "jigger : « %s » — inconnu de %s"},
-	"facade.near":         {"\n        Close: ", "\n        Proche : "},
+	"facade.name_required": {
+		"jigger: \"%s\" — %s needs a package name: jg %s <package>",
+		"jigger : « %s » — %s exige un nom de paquet : jg %s <paquet>",
+	},
+	"facade.near": {"\n        Close: ", "\n        Proche : "},
 	"facade.too_recent": {
 		"\n        If the package is too recent for the catalog: jg … --pm %s %s",
 		"\n        Si le paquet est trop récent pour le catalogue : jg … --pm %s %s",

@@ -5,7 +5,7 @@ import (
 
 	"gitlab.yg-devworks.com/yves/jigger/internal/brew"
 	"gitlab.yg-devworks.com/yves/jigger/internal/pm"
-	"gitlab.yg-devworks.com/yves/jigger/internal/winget"
+	"gitlab.yg-devworks.com/yves/jigger/internal/scoop"
 )
 
 // temoin est un vrai gestionnaire qui compte ce qu'on lui demande.
@@ -36,10 +36,10 @@ func TestCataloguesChargesSeulementPourResoudreUnNom(t *testing.T) {
 		{"install", []string{"fd"}, 1},
 		{"upgrade", []string{"--greedy", "fd"}, 1},
 	} {
-		b, w := &temoin{Manager: brew.New()}, &temoin{Manager: winget.New()}
-		mgrs := []pm.Manager{b, w}
+		b, s := &temoin{Manager: brew.New()}, &temoin{Manager: scoop.New()}
+		mgrs := []pm.Manager{b, s}
 		cats := Catalogues(c.verbe, c.args, mgrs)
-		for _, m := range []*temoin{b, w} {
+		for _, m := range []*temoin{b, s} {
 			if m.charges != c.charges {
 				t.Errorf("%s %v, %s : %d catalogue(s) chargé(s), attendu %d", c.verbe, c.args, m.Cmd(), m.charges, c.charges)
 			}
