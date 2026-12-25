@@ -18,6 +18,8 @@ lives in the git history.
   long value such as `JIGGER_CACHE_DIR` hid the rest of its row. The footer now goes on to a
   second line when it has to, columns always keep a gap, and a long value ends with `…` when
   there is no room for it; while you edit it, the field scrolls inside its column. (#213)
+- **`jg outdated` lists the scoop applications by name**, in the same order on each run. The
+  order used to be random, so two runs could not be compared with `diff`. (#227)
 
 ## [v0.23.0] — 2026-12-24
 
