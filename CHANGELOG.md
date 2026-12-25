@@ -41,6 +41,10 @@ lives in the git history.
   there is no room for it; while you edit it, the field scrolls inside its column. (#213)
 - **`jg outdated` lists the scoop applications by name**, in the same order on each run. The
   order used to be random, so two runs could not be compared with `diff`. (#227)
+- **Under zsh, a build installed with `brew install --HEAD` always has its popup.** Its version
+  is `HEAD-<commit>`, and the plugin compared the digits of the commit with the version it
+  requires: some builds were refused as too old, others were not. A version that is not a
+  number is now accepted as a development build. PowerShell already accepted it. (#229)
 
 ## [v0.23.0] — 2026-12-24
 
