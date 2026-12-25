@@ -32,21 +32,16 @@
 # comme les guides le disent : une variable de shell n'atteint pas un processus fils (#204).
 # La liste vient des déclarations du binaire ; il n'y a rien à ajouter ici pour le prochain.
 #
-# Placé AVANT les défauts ci-dessous : sans quoi ils gagneraient, et le fichier ne
-# servirait à rien. Silencieux si le binaire est absent ou trop ancien.
+# L'export passe AVANT les défauts : sans quoi ils gagneraient, et le fichier ne servirait à
+# rien. Silencieux si le binaire est absent ou trop ancien — il est alors redemandé quand le
+# binaire paraît (cf. _jigger_rattraper, #207).
 #
-# Au rechargement (`source ~/.zshrc`), les valeurs que le greffon avait posées lui-même
-# sont d'abord retirées : rien ne les distinguerait sinon d'un choix de l'utilisateur, et
-# un défaut l'emporterait sur le fichier écrit entre-temps. Une valeur changée depuis n'est
-# pas la nôtre, on la garde.
+# À chaque nouvelle lecture (`source ~/.zshrc`, ou ce rattrapage), les valeurs que le
+# greffon avait posées lui-même sont d'abord retirées : rien ne les distinguerait sinon d'un
+# choix de l'utilisateur, et un défaut l'emporterait sur le fichier. Une valeur changée
+# depuis n'est pas la nôtre, on la garde.
 typeset -gA _jigger_poses
-() {
-  local nom
-  for nom in ${(k)_jigger_poses}; do
-    [[ ${(P)nom-} == "$_jigger_poses[$nom]" ]] && unset $nom
-  done
-  _jigger_poses=()
-}
+typeset -gi _jigger_lus=0       # 1 si l'export a répondu : les réglages sont les bons
 
 # _jigger_defaut <nom> <valeur> pose un défaut et le retient. Tout réglage déclaré côté
 # binaire (internal/config/reglages.go) passe par elle, jamais par « : ${X:=…} ».
@@ -56,26 +51,61 @@ _jigger_defaut() {
   _jigger_poses[$1]=$2
 }
 
-# Le nom du binaire est donné ici sans être posé : le fichier a le droit de le fixer (bin).
-eval "$(command "${JIGGER_BIN:-jigger}" config --export 2>/dev/null)"
+# Le dossier de cache, résolu comme os.UserCacheDir() côté Go — qui sur macOS ignore
+# XDG_CACHE_HOME. `jigger prompt --path` donnerait le chemin exact, mais l'interroger
+# coûterait un fork, et ce greffon en refuse un au chargement du shell.
+_jigger_cache_dir() {
+  [[ -n ${JIGGER_CACHE_DIR-} ]] && return
+  if [[ $OSTYPE == darwin* ]]; then
+    _jigger_defaut JIGGER_CACHE_DIR "$HOME/Library/Caches/jigger"
+  else
+    _jigger_defaut JIGGER_CACHE_DIR "${XDG_CACHE_HOME:-$HOME/.cache}/jigger"
+  fi
+}
 
-# Le binaire à employer. Posé avant tout autre appel : le reste du greffon s'en sert, y
-# compris la vérification de version.
-_jigger_defaut JIGGER_BIN jigger
-# Touche du sélecteur classique / d'insertion (par défaut Tab). Surcharge possible avant
-# le source :  JIGGER_KEY='^ '   # Ctrl-Espace
-_jigger_defaut JIGGER_KEY '^I'
-# Popup vivant. JIGGER_LIVE=0 revient au comportement « Tab seulement » — utile pour
-# isoler un conflit avec un autre plugin de ligne d'édition.
-_jigger_defaut JIGGER_LIVE 1
-# Candidats affichés dans le popup vivant.
-_jigger_defaut JIGGER_ROWS 8
-# En dessous de cette largeur de terminal, le cadre n'a plus de sens : on n'affiche rien.
-_jigger_defaut JIGGER_MIN_COLUMNS 30
-# Poser « sudo » en tête d'une opération pacman qui exige root, au moment de l'exécuter.
-# JIGGER_SUDO=0 le désarme — pour une règle sudoers sans mot de passe, un alias maison,
-# ou une machine où l'on est déjà root (cf. _jigger_besoin_sudo).
-_jigger_defaut JIGGER_SUDO 1
+# _jigger_lire_reglages pose tous les réglages : le shell, puis le fichier, puis les défauts.
+# Des `if` plutôt que des `&&` : elle se joue aussi dans un widget, chez qui a pu poser
+# `err_exit`.
+_jigger_lire_reglages() {
+  local nom lignes
+  for nom in ${(k)_jigger_poses}; do
+    if [[ ${(P)nom-} == "$_jigger_poses[$nom]" ]]; then unset $nom; fi
+  done
+  _jigger_poses=()
+
+  # Le nom du binaire est donné ici sans être posé : le fichier a le droit de le fixer (bin).
+  if lignes=$(command "${JIGGER_BIN:-jigger}" config --export 2>/dev/null); then
+    _jigger_lus=1
+  else
+    _jigger_lus=0
+  fi
+  eval "$lignes"
+
+  # Le binaire à employer.
+  _jigger_defaut JIGGER_BIN jigger
+  # Touche du sélecteur classique / d'insertion (par défaut Tab). Surcharge possible avant
+  # le source :  JIGGER_KEY='^ '   # Ctrl-Espace
+  _jigger_defaut JIGGER_KEY '^I'
+  # Popup vivant. JIGGER_LIVE=0 revient au comportement « Tab seulement » — utile pour
+  # isoler un conflit avec un autre plugin de ligne d'édition.
+  _jigger_defaut JIGGER_LIVE 1
+  # Candidats affichés dans le popup vivant.
+  _jigger_defaut JIGGER_ROWS 8
+  # En dessous de cette largeur de terminal, le cadre n'a plus de sens : on n'affiche rien.
+  _jigger_defaut JIGGER_MIN_COLUMNS 30
+  # Poser « sudo » en tête d'une opération pacman qui exige root, au moment de l'exécuter.
+  # JIGGER_SUDO=0 le désarme — pour une règle sudoers sans mot de passe, un alias maison,
+  # ou une machine où l'on est déjà root (cf. _jigger_besoin_sudo).
+  _jigger_defaut JIGGER_SUDO 1
+  _jigger_cache_dir
+  # Les commandes qui arment le popup (cf. _jigger_armer_commandes).
+  _jigger_defaut JIGGER_COMMANDS 'brew pacman yay ssh scp sftp'
+  # Le bloc de prompt, et l'âge du cache (secondes) au-delà duquel il relance un
+  # rafraîchissement détaché.
+  _jigger_defaut JIGGER_PROMPT 0
+  _jigger_defaut JIGGER_PROMPT_TTL 1800
+}
+_jigger_lire_reglages
 
 # La langue des messages du greffon. Même ordre que le binaire : JIGGER_LANG, puis les
 # variables POSIX, puis l'anglais.
@@ -101,34 +131,27 @@ _jigger_defaut JIGGER_SUDO 1
 # même regarder LANG. La tâche 7 (vérification croisée sous plusieurs locales) l'a
 # débusqué : la « valeur inconnue » de son tableau de parité (ja) est justement le cas que
 # l'ancien code manquait.
-typeset -g _jigger_lang=en
-if [[ -n ${JIGGER_LANG-} ]]; then
-  export JIGGER_LANG
-fi
-# local, pas typeset -g : ces deux-là ne sont que l'itération, sans utilité au-delà de ce
-# bloc. Sans fonction autour (source direct depuis .zshrc), zsh traite `local` en tête de
-# script comme `typeset` ordinaire — pas d'erreur, pas de fuite, l'`unset` explicite plus
-# bas nettoie de toute façon. Sourcé depuis une fonction, en revanche — le cas courant des
-# gestionnaires de greffons (zinit, antidote…), qui chargent chaque plugin depuis l'une des
-# leurs — `local` les confine à cette fonction et les efface tout seul à son retour, sans
-# rien laisser dans l'espace de noms de l'appelant. `typeset -g` aurait, lui, posé
-# _jigger_candidat et _jigger_code comme globales dans ce second cas — un nom generique
-# qu'un autre greffon pourrait tout à fait vouloir utiliser.
-local _jigger_candidat _jigger_code
-for _jigger_candidat in "${JIGGER_LANG-}" "${LC_ALL-}" "${LC_MESSAGES-}" "${LANG-}"; do
-  # depuisCode commence par un TrimSpace ; `read` sans -r n'existe pas ici, mais IFS=…
-  # read -r fait le même office sans extendedglob ni dépendance externe — un aller-retour
-  # par un here-string, qui laisse IFS à sa valeur normale une fois la commande finie
-  # (l'affectation ne porte que sur elle).
-  IFS=$' \t\n' read -r _jigger_candidat <<< "$_jigger_candidat"
-  [[ -n $_jigger_candidat ]] || continue
-  _jigger_code=${${(L)_jigger_candidat}%%[_.-]*}
-  if [[ $_jigger_code == fr || $_jigger_code == en ]]; then
-    _jigger_lang=$_jigger_code
-    break
+_jigger_choisir_langue() {
+  local candidat code
+  typeset -g _jigger_lang=en
+  if [[ -n ${JIGGER_LANG-} ]]; then
+    export JIGGER_LANG
   fi
-done
-unset _jigger_candidat _jigger_code
+  for candidat in "${JIGGER_LANG-}" "${LC_ALL-}" "${LC_MESSAGES-}" "${LANG-}"; do
+    # depuisCode commence par un TrimSpace ; `read` sans -r n'existe pas ici, mais IFS=…
+    # read -r fait le même office sans extendedglob ni dépendance externe — un aller-retour
+    # par un here-string, qui laisse IFS à sa valeur normale une fois la commande finie
+    # (l'affectation ne porte que sur elle).
+    IFS=$' \t\n' read -r candidat <<< "$candidat"
+    [[ -n $candidat ]] || continue
+    code=${${(L)candidat}%%[_.-]*}
+    if [[ $code == fr || $code == en ]]; then
+      _jigger_lang=$code
+      break
+    fi
+  done
+}
+_jigger_choisir_langue
 
 # ── Vérifications d'installation, faites à l'USAGE ────────────────────────────────────
 
@@ -232,6 +255,47 @@ _jigger_utilisable() {
   fi
 
   _jigger_bon=1
+  if (( ! _jigger_lus )); then
+    _jigger_rattraper || return 1
+  fi
+  return 0
+}
+
+# _jigger_rattraper lit la configuration quand le binaire n'était pas là pour la donner au
+# chargement (#207), et refait ce que le chargement avait déduit des seuls défauts : la
+# langue, les commandes surveillées, les touches, le bloc de prompt. Une seule fois, au
+# premier verdict positif. Rend non-zéro si le fichier désigne un autre binaire (`bin`) et
+# que celui-là n'est pas utilisable.
+_jigger_rattraper() {
+  local bin=$JIGGER_BIN cle=$JIGGER_KEY vivant=$JIGGER_LIVE
+  local -i eteint=0
+  # Zéro parmi nos propres valeurs : le popup a été éteint parce que ce terminal ne répond
+  # pas (_jigger_eteindre). C'est un constat, pas un défaut : il survit à la lecture.
+  if [[ ${_jigger_poses[JIGGER_LIVE]-} == 0 ]]; then eteint=1; fi
+
+  _jigger_lire_reglages
+  if (( eteint )); then _jigger_eteindre; fi
+  _jigger_choisir_langue
+  _jigger_armer_commandes
+
+  if [[ $JIGGER_KEY != "$cle" ]]; then
+    _jigger_rendre "$cle"
+    _jigger_prendre "$JIGGER_KEY" _jigger_widget
+  fi
+  # `live = 0` dans le fichier : lues à temps, ces touches n'auraient pas été prises.
+  if (( vivant && ! JIGGER_LIVE )); then
+    for cle in ${(k)_jigger_avant}; do
+      if [[ $cle != "$JIGGER_KEY" ]]; then _jigger_rendre "$cle"; fi
+    done
+  fi
+  if (( JIGGER_PROMPT )); then _jigger_armer_prompt; fi
+
+  if [[ $JIGGER_BIN != "$bin" ]]; then
+    _jigger_bon=0
+    _jigger_vu=0
+    _jigger_utilisable
+    return
+  fi
   return 0
 }
 
@@ -283,22 +347,7 @@ typeset -g _jigger_accept_widget=''                    # ce que ⏎ faisait
 # `pacman` et `yay` ici, `winget` et `scoop` là-bas. Elle ne dépend pas de la
 # distribution : un `pacman` tapé sur macOS reste complété — au pire sur un catalogue
 # vide —, exactement comme un `brew` tapé sous Windows (cf. managers.All).
-# Le dossier de cache, résolu comme os.UserCacheDir() côté Go — qui sur macOS ignore
-# XDG_CACHE_HOME. `jigger prompt --path` donnerait le chemin exact, mais l'interroger
-# coûterait un fork, et ce greffon en refuse un au chargement du shell.
-_jigger_cache_dir() {
-  [[ -n ${JIGGER_CACHE_DIR-} ]] && return
-  if [[ $OSTYPE == darwin* ]]; then
-    _jigger_defaut JIGGER_CACHE_DIR "$HOME/Library/Caches/jigger"
-  else
-    _jigger_defaut JIGGER_CACHE_DIR "${XDG_CACHE_HOME:-$HOME/.cache}/jigger"
-  fi
-}
-_jigger_cache_dir
-
-_jigger_defaut JIGGER_COMMANDS 'brew pacman yay ssh scp sftp'
-typeset -ga _jigger_commands=( ${=JIGGER_COMMANDS//,/ } )
-
+#
 # Les gestionnaires apportés par un PLUGIN ne peuvent pas figurer dans le défaut : ils
 # dépendent de ce qui est installé sur la machine. `jigger warm` les dépose dans
 # `plugin-commands`, un mot par ligne, et on les lit ici avec le seul builtin `$(<…)` —
@@ -308,24 +357,27 @@ typeset -ga _jigger_commands=( ${=JIGGER_COMMANDS//,/ } )
 # JIGGER_PLUGIN_COMMANDS=0 refuse cet armement sans obliger à réécrire JIGGER_COMMANDS en
 # entier. C'est l'esprit de l'ADR-0005 : l'utilisateur garde la main sur ce que jigger
 # intercepte, et `git` est une commande qu'on peut légitimement vouloir laisser tranquille.
-: "${JIGGER_PLUGIN_COMMANDS:=1}"
-if (( JIGGER_PLUGIN_COMMANDS )) && [[ -r $JIGGER_CACHE_DIR/plugin-commands ]]; then
-  for _jigger_cmd in ${(f)"$(<$JIGGER_CACHE_DIR/plugin-commands)"}; do
-    [[ -n $_jigger_cmd ]] || continue
-    (( ${_jigger_commands[(I)$_jigger_cmd]} )) || _jigger_commands+=( $_jigger_cmd )
-  done
-  unset _jigger_cmd
-fi
-
+#
 # « jigger » et son alias « jg » (posé plus haut) s'ajoutent TOUJOURS à ce que
 # l'utilisateur a posé : ce sont les commandes DE jigger, les éteindre serait un défaut,
 # et le module PowerShell les force de la même façon. L'expansion d'alias n'a pas encore
 # eu lieu tant que la ligne n'est pas exécutée, $LBUFFER contient donc « jg » tel quel —
 # c'est lui qu'il faut reconnaître, pas « jigger ».
-for _jigger_cmd in jigger jg; do
-  (( ${_jigger_commands[(I)$_jigger_cmd]} )) || _jigger_commands+=( $_jigger_cmd )
-done
-unset _jigger_cmd
+: "${JIGGER_PLUGIN_COMMANDS:=1}"
+_jigger_armer_commandes() {
+  local cmd
+  typeset -ga _jigger_commands=( ${=JIGGER_COMMANDS//,/ } )
+  if (( JIGGER_PLUGIN_COMMANDS )) && [[ -r $JIGGER_CACHE_DIR/plugin-commands ]]; then
+    for cmd in ${(f)"$(<$JIGGER_CACHE_DIR/plugin-commands)"}; do
+      [[ -n $cmd ]] || continue
+      (( ${_jigger_commands[(I)$cmd]} )) || _jigger_commands+=( $cmd )
+    done
+  fi
+  for cmd in jigger jg; do
+    (( ${_jigger_commands[(I)$cmd]} )) || _jigger_commands+=( $cmd )
+  done
+}
+_jigger_armer_commandes
 
 _jigger_is_watched() {
   local c
@@ -353,8 +405,8 @@ _jigger_color() {
 # _jigger_fetch appelle le binaire et met à jour l'état. Renvoie non-zéro s'il n'y a rien
 # à afficher.
 _jigger_fetch() {
-  # Seul endroit du popup vivant qui appelle le binaire : c'est ici que le test paresseux
-  # a sa place (#184). Un échec rend non-zéro, ce que l'appelant traite déjà comme « rien
+  # Seul endroit du popup vivant qui appelle le binaire : le test paresseux y a sa place
+  # (#184), même si _jigger_redisplay l'a d'ordinaire déjà fait. Un échec rend non-zéro, ce que l'appelant traite déjà comme « rien
   # à afficher » — la dégradation était donc déjà écrite, il lui manquait ce garde-fou.
   _jigger_utilisable || return 1
   local rows=${1:-$JIGGER_ROWS} out focus=false
@@ -565,7 +617,15 @@ _jigger_redisplay() {
     _jigger_erase
     return
   fi
-  if (( _jigger_dismissed )) || ! _jigger_is_watched || (( COLUMNS < JIGGER_MIN_COLUMNS )); then
+  # Avant toute mesure : le premier verdict positif peut lire la configuration (#207), et le
+  # premier cadre doit déjà avoir la hauteur qu'elle donne — ou ne pas paraître du tout.
+  if (( ! _jigger_bon && ! _jigger_dismissed )) && _jigger_is_watched; then
+    if ! _jigger_utilisable; then
+      _jigger_erase
+      return
+    fi
+  fi
+  if (( ! JIGGER_LIVE || _jigger_dismissed )) || ! _jigger_is_watched || (( COLUMNS < JIGGER_MIN_COLUMNS )); then
     _jigger_erase
     return
   fi
@@ -668,6 +728,27 @@ _jigger_bound_widget() {
   local w=${(Q)champs[2]}
   [[ -z $w || $w == undefined-key || $w == _jigger_* ]] && return 1
   print -r -- $w
+}
+
+# _jigger_prendre <touche> <widget> lie une touche, et retient ce qu'elle faisait ;
+# _jigger_rendre <touche> le lui rend. Seulement si elle est encore à nous : qui l'a reprise
+# depuis la garde. `bindkey -L` écrit la commande qui refait la liaison, macros comprises.
+#
+# On ne retient que si la configuration n'a pas pu être lue : c'est le seul cas où une touche
+# se rend (cf. _jigger_rattraper), et chaque relevé coûte un fork à l'ouverture du shell.
+typeset -gA _jigger_avant
+_jigger_prendre() {
+  local avant
+  if (( ! _jigger_lus )); then
+    avant=$(bindkey -L -- "$1")
+    if [[ $avant != *' _jigger_'* ]]; then _jigger_avant[$1]=$avant; fi
+  fi
+  bindkey "$1" $2
+}
+_jigger_rendre() {
+  if [[ -n ${_jigger_avant[$1]-} && $(bindkey -L -- "$1") == *' _jigger_'* ]]; then
+    eval "$_jigger_avant[$1]"
+  fi
 }
 
 # _jigger_completable : ⏎ a-t-il un candidat à poser dans la ligne avant de l'exécuter ?
@@ -836,15 +917,15 @@ zle -N _jigger_dismiss
 zle -N _jigger_toggle_regex
 zle -N _jigger_accept
 
-bindkey "$JIGGER_KEY" _jigger_widget
+_jigger_prendre "$JIGGER_KEY" _jigger_widget
 if (( JIGGER_LIVE )); then
-  bindkey '^N' _jigger_next
-  bindkey '^P' _jigger_prev
-  bindkey '^G' _jigger_dismiss
+  _jigger_prendre '^N' _jigger_next
+  _jigger_prendre '^P' _jigger_prev
+  _jigger_prendre '^G' _jigger_dismiss
     # ^R : on relève d'abord ce qu'il faisait, puis on le prend — comme les flèches.
     # Hors popup, la touche retourne à ce widget-là (A-19).
     typeset -g _jigger_regex_widget=$(_jigger_bound_widget '^R')
-    bindkey '^R' _jigger_toggle_regex
+    _jigger_prendre '^R' _jigger_toggle_regex
 
   # Les flèches : on relève d'abord ce qu'elles faisaient, puis on les prend. Les deux
   # formes des séquences (mode normal et mode application) sont couvertes, plus celle
@@ -857,8 +938,8 @@ if (( JIGGER_LIVE )); then
   fi
   for _jigger_k in $_jigger_up_keys;   do _jigger_up_widget=$(_jigger_bound_widget $_jigger_k)   && break; done
   for _jigger_k in $_jigger_down_keys; do _jigger_down_widget=$(_jigger_bound_widget $_jigger_k) && break; done
-  for _jigger_k in $_jigger_up_keys;   do bindkey $_jigger_k _jigger_up;   done
-  for _jigger_k in $_jigger_down_keys; do bindkey $_jigger_k _jigger_down; done
+  for _jigger_k in $_jigger_up_keys;   do _jigger_prendre $_jigger_k _jigger_up;   done
+  for _jigger_k in $_jigger_down_keys; do _jigger_prendre $_jigger_k _jigger_down; done
 
   # ⏎ : même traitement que les flèches. Les deux séquences que les terminaux envoient
   # pour la touche Entrée (^M en mode ordinaire, ^J quand le retour chariot est traduit)
@@ -866,7 +947,7 @@ if (( JIGGER_LIVE )); then
   # deux séquences désignant la même touche.
   typeset -ga _jigger_accept_keys=( '^M' '^J' )
   for _jigger_k in $_jigger_accept_keys; do _jigger_accept_widget=$(_jigger_bound_widget $_jigger_k) && break; done
-  for _jigger_k in $_jigger_accept_keys; do bindkey $_jigger_k _jigger_accept; done
+  for _jigger_k in $_jigger_accept_keys; do _jigger_prendre $_jigger_k _jigger_accept; done
   unset _jigger_k
   add-zle-hook-widget line-pre-redraw _jigger_redisplay
   add-zle-hook-widget line-init _jigger_line_init
@@ -886,11 +967,8 @@ fi
 # La détection est donc ici, hors du bloc oh-my-posh : le catalogue doit être à jour même
 # sans JIGGER_PROMPT (c'est le pendant du `warm --installed` du module PowerShell).
 
-_jigger_defaut JIGGER_PROMPT 0
-# Âge du cache (secondes) au-delà duquel on relance un rafraîchissement détaché.
-_jigger_defaut JIGGER_PROMPT_TTL 1800
-# Le TTL seul laisserait le compteur mentir une demi-heure après un `brew upgrade`. On
-# repère donc les commandes brew qui changent l'état, et on rafraîchit dans la foulée —
+# Le TTL (JIGGER_PROMPT_TTL) seul laisserait le compteur mentir une demi-heure après un
+# `brew upgrade`. On repère donc les commandes brew qui changent l'état, et on rafraîchit dans la foulée —
 # en avant-plan, pour que le prompt qui suit immédiatement l'upgrade soit déjà juste.
 # C'est le seul endroit où le plugin fait attendre le prompt (quelques dixièmes de
 # seconde, après une commande qui a duré bien plus). JIGGER_PROMPT_SYNC=0 rend ce
@@ -1126,10 +1204,9 @@ _jigger_precmd() {
 # est *connu* faux, et l'attendre coûte moins cher que d'afficher un mensonge (cf.
 # JIGGER_PROMPT_SYNC).
 
-if (( JIGGER_PROMPT )); then
-  # Résolu plus haut, une seule fois : le bloc des mots surveillés en a besoin avant ce
-  # point pour lire `plugin-commands`.
-  _jigger_cache_dir
+# Une fonction, et non un simple `if` : le fichier de configuration peut n'être lu qu'après
+# le chargement, et demander le bloc à ce moment-là (cf. _jigger_rattraper).
+_jigger_armer_prompt() {
   typeset -g _jigger_status_file="$JIGGER_CACHE_DIR/status"
   typeset -gi _jigger_last_refresh=0
 
@@ -1200,8 +1277,8 @@ if (( JIGGER_PROMPT )); then
       { jigger prompt --refresh >/dev/null 2>&1 &! } 2>/dev/null
     fi
   }
-
-fi
+}
+if (( JIGGER_PROMPT )); then _jigger_armer_prompt; fi
 
 add-zsh-hook preexec _jigger_preexec
 add-zsh-hook precmd _jigger_precmd
