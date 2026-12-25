@@ -155,11 +155,14 @@ func TestFusionner(t *testing.T) {
 			"core acl 2.4.0-1",
 			"multilib rustup 1.28.1-1", // même nom dans deux dépôts : le premier gagne
 		},
-		[]string{"rustup", "caffeine", "caffeine"}, // doublon dans la source AUR
+		[]string{"rustup", "caffeine", "caffeine", "gnome"}, // doublon dans la source AUR
+		// Un groupe passe après le paquet du même nom, et avant celui de l'AUR.
+		[]string{"gnome\tbaobab gdm", "zsh\tzsh-doc"},
 	))
 	want := []string{
 		"acl\tR",
 		"caffeine\tA",
+		"gnome\tR>*2",
 		"rustup\tR\textra/rustup", // les deux le portent
 		"zsh\tR",
 	}
@@ -167,7 +170,7 @@ func TestFusionner(t *testing.T) {
 }
 
 func TestFusionnerTriSansEgardALaCasse(t *testing.T) {
-	lignes := pm.Trier(Fusionner([]string{"extra Zebra 1-1", "extra alpha 1-1"}, []string{"Beta"}))
+	lignes := pm.Trier(Fusionner([]string{"extra Zebra 1-1", "extra alpha 1-1"}, []string{"Beta"}, nil))
 	assertLignes(t, lignes, []string{"alpha\tR", "Beta\tA", "Zebra\tR"})
 }
 

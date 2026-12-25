@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -45,10 +46,18 @@ func prefix() string {
 // `lus` dit si ces répertoires portent au moins un paquet, retenu ou non. Un répertoire
 // absent ou illisible n'est pas une erreur (pas de cask installé, préfixe inattendu) : il ne
 // contribue simplement rien.
+//
+// Le dossier dit aussi ce qu'est un paquet que le catalogue ne connaît pas sous ce nom. C'est
+// le cas du cask « dash », dont le nom est l'alias d'une formule : sans son badge,
+// `brew reinstall dash` installerait la formule.
 func installesDans(r pm.Recherche, dirs ...string) (installes []pm.Installe, lus bool) {
 	for _, dir := range dirs {
 		if dir == "" {
 			continue
+		}
+		badge := pm.BadgeFormula
+		if filepath.Base(dir) == "Caskroom" {
+			badge = pm.BadgeCask
 		}
 		entries, err := os.ReadDir(dir)
 		if err != nil {
@@ -64,7 +73,7 @@ func installesDans(r pm.Recherche, dirs ...string) (installes []pm.Installe, lus
 			}
 			if v := versionInstallee(filepath.Join(dir, e.Name())); v != "" {
 				lus = true
-				installes = append(installes, pm.Installe{Nom: e.Name(), Version: v, Badge: pm.BadgeFormula})
+				installes = append(installes, pm.Installe{Nom: e.Name(), Version: v, Badge: badge})
 			}
 		}
 	}
@@ -161,14 +170,18 @@ func warmInstalled() {
 // ficIndex est le catalogue trié : formulae et casks réunis, une fois, par `warm`
 // (ADR-0013). Les deux listes brutes restent en cache : elles disent de quand date ce que
 // brew a répondu, et servent tant que l'index n'est pas là.
-const ficIndex = "brew-index"
+//
+// Il s'appelait brew-index. Un jigger plus ancien, installé à côté, écrit encore celui-là, sans
+// les alias : le partager les effacerait en silence (ADR-0014).
+const ficIndex = "brew-noms-index"
 
 // veiller demande un réchauffement si le catalogue est périmé. La durée est celle que Warm
 // applique : avec deux durées différentes, un `brew_ttl` long faisait demander, une fois par
 // minute, un réchauffement qui ne refaisait rien.
 func veiller() {
 	ttl := ttlCatalogue()
-	if !pm.IndexAJour(ficIndex, pm.Source{Fichier: "formulae", TTL: ttl}, pm.Source{Fichier: "casks", TTL: ttl}) {
+	if !pm.IndexAJour(ficIndex, pm.Source{Fichier: "formulae", TTL: ttl}, pm.Source{Fichier: "casks", TTL: ttl},
+		pm.Source{Fichier: ficAliases, TTL: pm.SansAge}) {
 		pm.TriggerWarm()
 	}
 }
@@ -191,19 +204,28 @@ func Chercher(r pm.Recherche) *pm.Catalog {
 		// l'index pas encore. On le bâtit en mémoire, le temps que `warm` le dépose.
 		formulae, _ := pm.Cached("formulae", ttlCatalogue())
 		casks, _ := pm.Cached("casks", ttlCatalogue())
-		index = pm.NouvelIndex(fusionner(formulae, casks))
+		aliases, _ := pm.Cached(ficAliases, ttlCatalogue())
+		index = pm.NouvelIndex(fusionner(formulae, casks, aliases))
 	}
 
 	p := prefix()
-	installes, lus := installesDans(r, filepath.Join(p, "Cellar"), filepath.Join(p, "Caskroom"))
+	cellar, caskroom := filepath.Join(p, "Cellar"), filepath.Join(p, "Caskroom")
+	installes, lus := installesDans(r, cellar, caskroom)
+	present := func(nom string) bool {
+		return versionInstallee(filepath.Join(cellar, nom)) != "" || versionInstallee(filepath.Join(caskroom, nom)) != ""
+	}
 	if !lus {
 		// Préfixe inattendu (ou vraiment rien d'installé) : on repasse par le cache que
 		// `warm` a rempli avec `brew list --versions`.
 		lignes, _ := pm.Cached("installed", ttlCatalogue())
 		installes = lireInstalles(lignes)
+		present = func(nom string) bool {
+			return slices.ContainsFunc(installes, func(i pm.Installe) bool { return i.Nom == nom })
+		}
 	}
 
 	cat := index.Catalogue(r, installes)
+	index.Renvoyer(cat, r, func(_ string, rv pm.Renvoi) bool { return present(pm.NomCourt(rv.Vers)) })
 	if index.Vide() {
 		// Première utilisation : le réchauffement vient d'être lancé, mais il dure une
 		// seconde ou deux. Mieux vaut le dire que d'annoncer « aucun candidat ».
@@ -212,16 +234,31 @@ func Chercher(r pm.Recherche) *pm.Catalog {
 	return cat
 }
 
-// fusionner réunit les deux listes de Homebrew en lignes d'index. Un nom que portent les
-// deux garde la première, celle de la formula : seul un cask *pur* est un cask aux yeux de
-// la complétion — c'est lui, et lui seul, qui réclame `--cask`.
-func fusionner(formulae, casks []string) []string {
-	lignes := make([]string, 0, len(formulae)+len(casks))
-	for _, n := range formulae {
-		lignes = append(lignes, pm.LigneIndex(n, pm.BadgeFormula, ""))
-	}
-	for _, n := range casks {
-		lignes = append(lignes, pm.LigneIndex(n, pm.BadgeCask, ""))
+// fusionner réunit en lignes d'index tous les noms que Homebrew accepte : ceux des deux
+// listes, les alias (cf. ficAliases), et le nom court des paquets d'un tap. Un nom porté deux
+// fois garde la première ligne, donc celle que brew choisirait : une formule passe avant un
+// cask, y compris quand le nom n'est que son alias — `brew install dash` installe la formule
+// dash-shell, pas le cask « dash ». Seul un cask *pur* est un cask aux yeux de la
+// complétion : c'est lui, et lui seul, qui réclame `--cask`.
+func fusionner(formulae, casks, aliases []string) []string {
+	lignes := make([]string, 0, len(formulae)+len(casks)+len(aliases))
+	for _, sorte := range []struct {
+		badge string
+		noms  []string
+	}{{pm.BadgeFormula, formulae}, {pm.BadgeCask, casks}} {
+		for _, n := range sorte.noms {
+			lignes = append(lignes, pm.LigneIndex(n, sorte.badge, ""))
+		}
+		for _, l := range aliases {
+			if _, champ, _ := strings.Cut(l, "\t"); strings.HasPrefix(champ, sorte.badge) {
+				lignes = append(lignes, l)
+			}
+		}
+		for _, n := range sorte.noms {
+			if court := pm.NomCourt(n); court != n {
+				lignes = append(lignes, pm.LigneRenvoi(court, sorte.badge, n))
+			}
+		}
 	}
 	return lignes
 }
@@ -240,5 +277,5 @@ func lireInstalles(lignes []string) []pm.Installe {
 // NewCatalog construit un catalogue à partir des trois listes de Homebrew. `installed`
 // accepte ce que lireInstalles accepte (sortie de `brew list --versions`).
 func NewCatalog(formulae, casks, installed []string) *pm.Catalog {
-	return pm.NouvelIndex(fusionner(formulae, casks)).Catalogue(pm.Recherche{}, lireInstalles(installed))
+	return pm.NouvelIndex(fusionner(formulae, casks, nil)).Catalogue(pm.Recherche{}, lireInstalles(installed))
 }

@@ -34,6 +34,8 @@ type Item struct {
 	// façade : sur `brew install ⇥`, il n'y a rien à désambiguïser. Le badge ne
 	// suffirait pas — BadgeOther est partagé par winget et scoop.
 	PM string
+	// Renvoi dit ce que le nom désigne, quand ce n'est pas celui d'un paquet.
+	Renvoi Renvoi
 }
 
 // PlusieursPM dit si au moins deux gestionnaires distincts figurent dans une liste de
@@ -82,6 +84,12 @@ type Catalog struct {
 	// Qualified donne, pour les rares noms qui en ont besoin, le texte qui lève une
 	// ambiguïté à l'insertion : « extras/flux » quand `flux` existe dans deux buckets.
 	Qualified map[string]string
+	// Renvois dit, pour un nom qui n'est pas celui d'un paquet, ce qu'il désigne. Il est dans
+	// Names et dans Badges comme les autres.
+	Renvois map[string]Renvoi
+	// MotConnu dit que le mot cherché est un nom connu, quand la recherche ne visait que des
+	// installés : le catalogue ne porte alors que ceux-là (cf. Connait).
+	MotConnu bool
 	// Note remplace « aucun candidat » quand le catalogue est vide pour une raison
 	// qu'on sait passagère — typiquement : il est en cours de constitution.
 	Note string
@@ -106,6 +114,7 @@ func NewCatalogDe(n int) *Catalog {
 		Installed: map[string]bool{},
 		Versions:  map[string]string{},
 		Qualified: map[string]string{},
+		Renvois:   map[string]Renvoi{},
 	}
 }
 

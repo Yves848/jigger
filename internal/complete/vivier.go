@@ -1,6 +1,11 @@
 package complete
 
-import "gitlab.yg-devworks.com/yves/jigger/internal/pm"
+import (
+	"slices"
+	"strings"
+
+	"gitlab.yg-devworks.com/yves/jigger/internal/pm"
+)
 
 // vivier dit où une ligne puise ses noms de paquets, et lesquels elle retient. Le chemin
 // natif et la façade s'en servent tous les deux : une règle qui ne vaudrait que pour
@@ -12,13 +17,13 @@ type vivier struct {
 	// retards est rempli sur une ligne qui met à jour des paquets, quand le gestionnaire
 	// sait lesquels attendent ; nil sinon.
 	retards pm.Retards
-	tout    bool // ne pas s'en tenir aux paquets en retard
+	tout    bool // proposer aussi ce qu'une ligne sans mot tait (cf. SansRestriction)
 }
 
 // reduire demande au gestionnaire ce qui est en retard, si la ligne met à jour des paquets.
-func (v *vivier) reduire(m pm.Manager, sub string, tout bool) {
+func (v *vivier) reduire(m pm.Manager, sub string) {
 	if r, ok := m.(pm.Retardataire); ok && v.seulInstalles && r.MetAJour(sub) {
-		v.retards, v.tout = r.Retards(), tout
+		v.retards = r.Retards()
 	}
 }
 
@@ -29,11 +34,16 @@ func (v vivier) restreint() bool { return v.retards != nil && v.filtre.Vide && !
 
 func (v vivier) recherche() pm.Recherche {
 	r := v.filtre.recherche(v.seulInstalles)
+	r.SansRenvois = v.sansRenvois()
 	if v.restreint() {
 		r.Garde = v.enRetard
 	}
 	return r
 }
+
+// sansRenvois dit si la ligne tait les renvois : tant qu'aucun mot n'est tapé, ils redisent des
+// paquets que la liste montre déjà.
+func (v vivier) sansRenvois() bool { return v.filtre.Vide && !v.tout }
 
 func (v vivier) enRetard(nom string) bool { _, ok := v.retards[nom]; return ok }
 
@@ -44,11 +54,18 @@ func (v vivier) candidats(cat *pm.Catalog, cmd string) []Item {
 		noms = cat.InstalledNames()
 	}
 	var items []Item
+	if v.filtre.Vide && !v.restreint() {
+		items = make([]Item, 0, len(noms)) // tous retenus : 147 000 pour yay
+	}
 	for _, n := range noms {
 		if !v.filtre.Correspond(n) || (v.restreint() && !v.enRetard(n)) {
 			continue
 		}
-		it := Item{Name: n, Badge: cat.Badge(n), Installed: cat.Installed[n], Version: cat.Version(n), PM: cmd}
+		renvoi := cat.Renvois[n]
+		if v.sansRenvois() && !renvoi.Aucun() {
+			continue
+		}
+		it := Item{Name: n, Badge: cat.Badge(n), Installed: cat.Installed[n], Version: cat.Version(n), PM: cmd, Renvoi: renvoi}
 		if r, ok := v.retards[n]; ok {
 			it.Nouvelle = r.Nouvelle
 			if r.Ancienne != "" {
@@ -58,4 +75,11 @@ func (v vivier) candidats(cat *pm.Catalog, cmd string) []Item {
 		items = append(items, it)
 	}
 	return items
+}
+
+// nomEntier dit si le mot est un nom que le gestionnaire connaît, alors qu'aucun candidat ne
+// le porte (cf. Result.NomEntier).
+func nomEntier(cat *pm.Catalog, mot string, items []Item) bool {
+	return mot != "" && cat.Connait(mot) &&
+		!slices.ContainsFunc(items, func(it Item) bool { return strings.EqualFold(it.Name, mot) })
 }

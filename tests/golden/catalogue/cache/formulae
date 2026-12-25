@@ -16,3 +16,6 @@ neovim
 ripgrep
 wget
 zoxide
+c4
+python-argcomplete
+python@3.15
