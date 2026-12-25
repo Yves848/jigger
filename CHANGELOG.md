@@ -11,6 +11,11 @@ lives in the git history.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`jg outdated` lists the scoop applications by name**, in the same order on each run. The
+  order used to be random, so two runs could not be compared with `diff`. (#227)
+
 ## [v0.23.0] — 2026-12-24
 
 The popup, redrawn, and ten times faster on a large catalog. It shows up at every keystroke,
