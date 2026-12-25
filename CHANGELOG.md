@@ -18,6 +18,8 @@ lives in the git history.
   command waiting for names. It now draws on the terminal and sends only the chosen names.
   Without any terminal (cron, CI) it still refuses, but prints nothing and exits with code 2.
   (#224)
+- **`jg outdated` lists the scoop applications by name**, in the same order on each run. The
+  order used to be random, so two runs could not be compared with `diff`. (#227)
 
 ## [v0.23.0] — 2026-12-24
 
