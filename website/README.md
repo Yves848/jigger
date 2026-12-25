@@ -204,10 +204,16 @@ de chacune.
 ./deploy-proxmox.sh
 ```
 
-Vérifie la page, archive les fichiers, les dépose dans `/var/www/jigger/releases/<horodatage>`
-sur le LXC nginx, bascule le lien `current`, installe le vhost, puis ajoute la route HTTPS
-au Caddy. Les deux configurations sont validées avant rechargement et restaurées en cas
-d'échec. Demande les clés SSH du Proxmox maison.
+Vérifie la page, archive les fichiers, ajoute la route HTTPS au Caddy si elle manque, puis
+dépose les fichiers dans `/var/www/jigger/releases/<horodatage>` sur le LXC nginx, bascule le
+lien `current` et installe le vhost. Les deux configurations sont validées avant rechargement
+et restaurées en cas d'échec. Demande les clés SSH du Proxmox maison.
+
+Le Caddyfile est partagé avec d'autres sites. Il est sauvegardé par `caddy-backup jigger`,
+l'outil du proxy, et la nouvelle version est validée sur une copie de travail avant de le
+remplacer. `caddy-backup` refuse tant qu'une copie du Caddyfile traîne dans `/etc/caddy` : la
+mise en ligne s'arrête alors sans rien modifier, et c'est cette copie qu'il faut ranger.
+`tests/site` rejoue le script en entier contre de fausses machines.
 
 ### Les fichiers ne sont pas mis en cache pour longtemps, et c'est voulu
 
