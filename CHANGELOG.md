@@ -21,6 +21,11 @@ lives in the git history.
   redoes what it had set up from the defaults: keys, watched commands, language, prompt
   block. A key the file does not want goes back to what it did before. That first line has to
   start with a command jigger watches by default, or with one from `JIGGER_COMMANDS`. (#207)
+- **`jigger config` fits the width of the terminal.** At 100 columns in French, the key that
+  saves and quits was cut out of the footer, `[environnement]` touched the description, and a
+  long value such as `JIGGER_CACHE_DIR` hid the rest of its row. The footer now goes on to a
+  second line when it has to, columns always keep a gap, and a long value ends with `…` when
+  there is no room for it; while you edit it, the field scrolls inside its column. (#213)
 - **`jg outdated` lists the scoop applications by name**, in the same order on each run. The
   order used to be random, so two runs could not be compared with `diff`. (#227)
 
