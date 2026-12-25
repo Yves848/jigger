@@ -253,3 +253,24 @@ func TestSansRestrictionRendTousLesInstalles(t *testing.T) {
 		t.Error("« brew uninstall » : les deux réponses diffèrent")
 	}
 }
+
+// brew garde « 9.9 » à côté de « 10.1 », qu'il a mise en service : la ligne courante montre
+// celle-ci, et le paquet n'attend plus rien (#228).
+func TestLaVersionAfficheeEstCelleEnService(t *testing.T) {
+	compterWarm(t)
+	p := prefixeBrew(t, "Cellar/wget/9.9", "Cellar/wget/10.1", "opt")
+	if err := os.Symlink("../Cellar/wget/10.1", filepath.Join(p, "opt", "wget")); err != nil {
+		t.Skipf("liens symboliques indisponibles : %v", err)
+	}
+	noter(t, "brew", 0, retard("wget", "9.9", "10.1", pm.BadgeFormula))
+
+	for ligne, veut := range map[string]string{
+		"brew uninstall ":  "wget 10.1",
+		"brew upgrade ":    "",
+		"brew upgrade wge": "wget 10.1",
+	} {
+		if got := lignes(completerNatif(ligne, brew.New(), false).Items); got != veut {
+			t.Errorf("%q : obtenu %q, attendu %q", ligne, got, veut)
+		}
+	}
+}

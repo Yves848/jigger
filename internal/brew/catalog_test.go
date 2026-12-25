@@ -39,6 +39,50 @@ func TestInstalledFromDirsGardeLaVersionLaPlusRecente(t *testing.T) {
 	assertLines(t, installedFromDirs(cellar, ""), []string{"node 24.1.0"})
 }
 
+// lier pose <préfixe>/opt/<nom> → cible, comme le fait Homebrew à l'installation.
+func lier(t *testing.T, prefixe, nom, cible string) {
+	t.Helper()
+	opt := filepath.Join(prefixe, "opt")
+	if err := os.MkdirAll(opt, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(cible, filepath.Join(opt, nom)); err != nil {
+		t.Skipf("liens symboliques indisponibles : %v", err)
+	}
+}
+
+// La version affichée est celle que Homebrew a mise en service (opt/<nom>), pas la dernière
+// d'un tri de texte, où « 9.9 » passe après « 10.1 ».
+func TestInstalledFromDirsSuitLeLienOpt(t *testing.T) {
+	for _, c := range []struct {
+		nom, cible, veut string
+	}{
+		{"lien relatif", "../Cellar/outil/10.1", "outil 10.1"},
+		{"version ancienne remise en service", "../Cellar/outil/10.0", "outil 10.0"},
+		{"Cellar déplacé par un lien", "/ailleurs/Cellar/outil/10.1", "outil 10.1"},
+		// Un lien qui ne désigne pas un keg présent de ce paquet ne dit rien : on se rabat
+		// sur le tri.
+		{"keg disparu", "../Cellar/outil/11.0", "outil 9.9"},
+		{"autre formule", "../Cellar/outil@10/10.1", "outil 9.9"},
+	} {
+		t.Run(c.nom, func(t *testing.T) {
+			p := t.TempDir()
+			mkKeg(t, filepath.Join(p, "Cellar"), "outil", "9.9", "10.0", "10.1")
+			lier(t, p, "outil", c.cible)
+			assertLines(t, installedFromDirs(filepath.Join(p, "Cellar"), ""), []string{c.veut})
+		})
+	}
+}
+
+// Une formule et un cask peuvent porter le même nom (docker) : le lien est celui de la formule.
+func TestInstalledFromDirsLeLienOptNeVautPasPourUnCask(t *testing.T) {
+	p := t.TempDir()
+	mkKeg(t, filepath.Join(p, "Cellar"), "docker", "28.0")
+	mkKeg(t, filepath.Join(p, "Caskroom"), "docker", "28.0", "4.50")
+	lier(t, p, "docker", "../Cellar/docker/28.0")
+	assertLines(t, installedFromDirs(filepath.Join(p, "Caskroom")), []string{"docker 4.50"})
+}
+
 func TestInstalledFromDirsIgnoreLeBruit(t *testing.T) {
 	dir := t.TempDir()
 	cellar := filepath.Join(dir, "Cellar")

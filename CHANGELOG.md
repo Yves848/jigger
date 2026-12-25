@@ -31,6 +31,9 @@ lives in the git history.
 - **`⏎` no longer removes another package when the one you named is not installed.** `brew
   uninstall node` removed `node-sass` when only that one was installed. The line now runs as
   typed, the popup says that "node" is not installed, and `↓` enters the list. (#211)
+- **With several versions of a Homebrew formula installed, the popup shows the one in use.**
+  It took the last one in alphabetical order: with `9.9` and `10.1` in the Cellar, it showed
+  `9.9`. It now reads the `opt/<name>` link that Homebrew keeps up to date. (#228)
 - **`jigger config` fits the width of the terminal.** At 100 columns in French, the key that
   saves and quits was cut out of the footer, `[environnement]` touched the description, and a
   long value such as `JIGGER_CACHE_DIR` hid the rest of its row. The footer now goes on to a
