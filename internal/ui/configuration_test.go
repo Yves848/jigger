@@ -399,3 +399,142 @@ func TestLePiedNAnnonceUQuApresUnGeste(t *testing.T) {
 		t.Errorf("pied : u non annoncé après une modification :\n%s", visible(c.View()))
 	}
 }
+
+// ── Largeur du terminal (#213) ──────────────────────────────────────────────────────
+
+const cheminLong = "/home/quelqu-un/un/tres/long/chemin/vers/le/cache/de/jigger/sur/un/disque/externe/monte/ailleurs"
+
+// ecranFrancais : l'écran réel en français, dans un terminal de cette largeur. Le français
+// a les libellés les plus longs, et c'est là que les colonnes se touchaient.
+func ecranFrancais(t *testing.T, largeur int) Configuration {
+	t.Helper()
+	t.Setenv("JIGGER_LANG", "fr")
+	i18n.Recharger()
+	t.Cleanup(i18n.Recharger)
+
+	c := NouvelleConfiguration([]GroupeConfig{{
+		Titre: i18n.T("cfg.grp_now"),
+		Lignes: []LigneConfig{
+			{Cle: "pager", Env: "JIGGER_PAGER", Valeur: "1", Provenance: i18n.T("cfg.from_default"),
+				Description: i18n.T("cfg.pager"), Type: LigneBooleen, ParDefaut: true},
+			{Cle: "lang", Env: "JIGGER_LANG", Valeur: "fr", Provenance: i18n.T("cfg.from_env"),
+				Description: i18n.T("cfg.lang")},
+			{Cle: "cache_dir", Env: "JIGGER_CACHE_DIR", Valeur: cheminLong,
+				Provenance: i18n.T("cfg.from_file"), Description: i18n.T("cfg.cache_dir")},
+			{Cle: "sudo", Env: "JIGGER_SUDO", Valeur: "1", Provenance: i18n.T("cfg.from_default"),
+				Description: i18n.T("cfg.sudo"), Type: LigneBooleen, ParDefaut: true},
+			{Env: "managers", Valeur: "brew, pacman, yay, ssh, scp, sftp", Provenance: "auto", Fige: true},
+		},
+	}})
+	m, _ := c.Update(tea.WindowSizeMsg{Width: largeur, Height: 50})
+	return m.(Configuration)
+}
+
+// ligneVue rend la ligne de l'écran qui porte ce nom, telle que l'œil la voit.
+func ligneVue(t *testing.T, c Configuration, nom string) string {
+	t.Helper()
+	for _, l := range strings.Split(visible(c.View()), "\n") {
+		if strings.Contains(l, nom) {
+			return l
+		}
+	}
+	t.Fatalf("aucune ligne %s :\n%s", nom, visible(c.View()))
+	return ""
+}
+
+// Le pied dit comment sortir et comment enregistrer : il ne se coupe pas. Bubble Tea
+// tronque en silence toute ligne plus large que le terminal, donc c'est la largeur de
+// chaque ligne qui est vérifiée, et la présence de chaque libellé d'un seul tenant.
+func TestLePiedTientDansLeTerminal(t *testing.T) {
+	for _, largeur := range []int{60, 80, 100, 140} {
+		c := ecranFrancais(t, largeur)
+		c = configTouche(c, cfgLettre('r')) // « u » s'annonce : le pied est au plus long
+		pied := visible(c.pied())
+		for _, l := range strings.Split(pied, "\n") {
+			if w := lipgloss.Width(l); w > largeur {
+				t.Errorf("%d colonnes : une ligne du pied en fait %d : %q", largeur, w, l)
+			}
+		}
+		for _, touche := range []string{"↵ modifier", "espace basculer", "r remise à zéro",
+			"u défaire", "↑↓ naviguer", "esc abandonner", "q enregistrer et quitter"} {
+			if !strings.Contains(pied, touche) {
+				t.Errorf("%d colonnes : « %s » manque au pied :\n%s", largeur, touche, pied)
+			}
+		}
+	}
+
+	// Là où tout tient, le pied reste d'une ligne.
+	if pied := visible(ecranFrancais(t, 140).pied()); strings.Contains(pied, "\n") {
+		t.Errorf("140 colonnes : le pied se replie sans raison :\n%s", pied)
+	}
+}
+
+// « [environnement] » est plus long que « [défaut] » : la colonne se règle sur la plus
+// longue des provenances, et les descriptions restent alignées.
+func TestLaProvenanceNeToucheJamaisLaDescription(t *testing.T) {
+	c := ecranFrancais(t, 100)
+	colonne := func(nom, desc string) int {
+		l := ligneVue(t, c, nom)
+		i := strings.Index(l, desc)
+		if i < 0 {
+			t.Fatalf("description absente : %q", l)
+		}
+		if !strings.HasSuffix(l[:i], "  ") {
+			t.Errorf("la description touche la colonne précédente : %q", l)
+		}
+		return lipgloss.Width(l[:i])
+	}
+	a, b := colonne("JIGGER_LANG", "langue des"), colonne("JIGGER_PAGER", "vue pagin")
+	if a != b {
+		t.Errorf("descriptions désalignées : %d et %d", a, b)
+	}
+}
+
+// Une valeur longue se tronque, et ne fait pas disparaître sa provenance ni sa description
+// — sur la ligne courante comme ailleurs, qui n'ont pas le même rendu.
+func TestUneValeurLongueLaisseVoirLeResteDeLaLigne(t *testing.T) {
+	c := ecranFrancais(t, 100)
+	for _, etat := range []string{"au repos", "courante"} {
+		l := ligneVue(t, c, "JIGGER_CACHE_DIR")
+		if !strings.Contains(l, "…  [fichier] ") {
+			t.Errorf("%s : valeur non tronquée, ou collée à sa provenance : %q", etat, l)
+		}
+		if !strings.Contains(l, i18n.T("cfg.cache_dir")) {
+			t.Errorf("%s : description perdue : %q", etat, l)
+		}
+		if w := lipgloss.Width(l); w > 100 {
+			t.Errorf("%s : %d colonnes", etat, w)
+		}
+		c = configTouche(configTouche(c, bas), bas)
+	}
+}
+
+// La troncature ne vaut que faute de place : un terminal large montre la valeur entière,
+// et une ligne sans description lui laisse tout l'espace — « managers » ne s'édite pas,
+// donc rien d'autre à l'écran ne dirait la fin de la liste.
+func TestUneValeurNeSeTronqueQueFauteDePlace(t *testing.T) {
+	if l := ligneVue(t, ecranFrancais(t, 220), "JIGGER_CACHE_DIR"); !strings.Contains(l, cheminLong+"  [fichier]") {
+		t.Errorf("220 colonnes : valeur tronquée sans raison : %q", l)
+	}
+	if l := ligneVue(t, ecranFrancais(t, 100), "managers"); !strings.Contains(l, "scp, sftp  [auto]") {
+		t.Errorf("ligne sans description : valeur tronquée sans raison : %q", l)
+	}
+}
+
+// Pendant la saisie d'une valeur longue, le champ défile dans sa colonne : la fin, où est
+// le curseur, reste visible, et le reste de la ligne aussi.
+func TestLaSaisieDUneValeurLongueResteDansSaColonne(t *testing.T) {
+	c := configTouche(configTouche(ecranFrancais(t, 100), bas), bas)
+	c = configTouche(c, entree)
+	c = configTouche(c, cfgLettre('X'))
+	l := ligneVue(t, c, "JIGGER_CACHE_DIR")
+	if !strings.Contains(l, "ailleursX") {
+		t.Errorf("la fin de la saisie n'est pas visible : %q", l)
+	}
+	if !strings.Contains(l, "  [fichier] ") || !strings.Contains(l, i18n.T("cfg.cache_dir")) {
+		t.Errorf("la saisie cache le reste de la ligne : %q", l)
+	}
+	if c = configTouche(c, entree); c.Modifs["cache_dir"] != cheminLong+"X" {
+		t.Errorf("la valeur enregistrée a perdu des caractères : %q", c.Modifs["cache_dir"])
+	}
+}
