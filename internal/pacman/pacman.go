@@ -207,7 +207,8 @@ func (m Manager) Warm(scope pm.Scope) error {
 	if len(sync)+len(aur) == 0 {
 		return nil // rien n'a répondu : un index vide passerait pour un catalogue à jour
 	}
-	err := pm.StoreTrie(fichierCatalogue(m.cmd), Fusionner(sync, aur))
+	warmRenvois(sync)
+	err := pm.StoreTrie(fichierCatalogue(m.cmd), Fusionner(sync, aur, lireFiches(ficGroupes)))
 	warmDescriptions()
 	return err
 }

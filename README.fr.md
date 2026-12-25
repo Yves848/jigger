@@ -174,6 +174,14 @@ encore été choisi, et la ligne part telle quelle. `brew uninstall ␣⏎` (␣
 désinstallait le premier paquet installé par ordre alphabétique ; `brew upgrade ␣⏎` ne
 mettait plus à jour que celui-là. `↓` puis `⏎`, ou `⇥`, prennent toujours le candidat courant.
 
+**Un nom que le gestionnaire accepte n'est jamais remplacé par un autre.** Les alias de Homebrew
+et les groupes de pacman sont au catalogue, et le popup dit ce qu'ils désignent :
+`python → python@3.15`, `gnome — groupe de 58 paquets`. `⏎` les exécute exactement tels que
+tapés. De même `brew uninstall node` quand seul `node-sass` est installé : la bordure du bas dit
+`« node » n'est pas installé`, et rien n'est choisi tant que `↓` n'est pas entrée dans la liste.
+Un cask qui porte le nom d'un alias de formule demande `--cask`, comme avec `brew` lui-même :
+`brew install dash` installe la formule `dash-shell`.
+
 **Quand aucun nom de paquet ne commence par le mot, le popup montre ceux qui le
 contiennent** : `brew install player` affiche 28 noms au lieu d'aucun. Rien n'est choisi tant
 que `↓` n'est pas entrée dans la liste, donc `⏎` exécute la ligne exactement telle que
@@ -696,7 +704,7 @@ parvient à sa façon :
 
 | | catalogue | installés | obsolètes |
 |---|---|---|---|
-| **brew** | `brew formulae` / `casks`, en cache 24 h | lus dans `Cellar`/`Caskroom` (~1 ms) | `brew outdated --json=v2`, en tâche de fond |
+| **brew** | `brew formulae` / `casks`, alias lus dans les fichiers que laisse `brew update`, en cache 24 h | lus dans `Cellar`/`Caskroom` (~1 ms) | `brew outdated --json=v2`, en tâche de fond |
 | **scoop** | lu dans `buckets/*/bucket/*.json` | lus dans `apps/<nom>/<version>` | comparaison des manifestes, sur le disque |
 | **winget** | `winget search .`, en cache 24 h | `winget list`, en cache 10 min | `winget list --upgrade-available`, en tâche de fond |
 

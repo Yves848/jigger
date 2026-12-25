@@ -3,6 +3,7 @@ package pm
 import (
 	"bytes"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -22,6 +23,9 @@ import (
 //	nom	badge	nom qualifié
 //	firefox	R
 //	rustup	R	extra/rustup
+//
+// Un nom qui n'est pas celui d'un paquet dit, à la suite du badge, ce qu'il désigne (cf.
+// Renvoi).
 
 // marqueTri ouvre un fichier trié. Une recherche dichotomique dans un fichier mal trié ne
 // se trompe pas bruyamment : elle fait **disparaître des candidats**. Ranger les lignes et
@@ -42,6 +46,11 @@ type Recherche struct {
 	Garde func(nom string) bool
 	// Installes ne retient que les paquets installés.
 	Installes bool
+	// SansRenvois laisse de côté les noms qui ne sont pas ceux d'un paquet (cf. Renvoi).
+	SansRenvois bool
+	// Mot est le mot tapé, quelle que soit la façon de le chercher. Il ne retient rien : il
+	// demande en plus si, pris en entier, c'est un nom connu (cf. Catalog.Connait).
+	Mot string
 }
 
 // Retient dit si un nom répond à la recherche, sans juger s'il est installé.
@@ -278,6 +287,13 @@ func (ix Index) Trouver(nom string) (badge, qualifie string, ok bool) {
 	return "", "", false
 }
 
+// connait dit si un nom entier est dans l'index, sans égard à la casse.
+func (ix Index) connait(nom string) bool {
+	ligne, _ := ix.ligne(ix.debut(nom)) // le plus court des noms qui commencent ainsi
+	trouve, _, _ := bytes.Cut(ligne, tabulation)
+	return len(trouve) == len(nom) && commence(trouve, nom)
+}
+
 var tabulation = []byte{'\t'}
 
 // ligne rend la ligne qui commence en i, sans son saut, et la position de la suivante.
@@ -353,7 +369,14 @@ func (ix Index) Catalogue(r Recherche, installes []Installe) *Catalog {
 		n = bytes.Count(ix.lignes, []byte{'\n'})
 	}
 	cat := NewCatalogDe(n)
-	poser := func(nom, badge, qualifie string) {
+	poser := func(nom, champ, qualifie string) {
+		badge, renvoi := lireBadge(champ)
+		if !renvoi.Aucun() {
+			if r.SansRenvois {
+				return
+			}
+			cat.Renvois[nom] = renvoi
+		}
 		cat.Names = append(cat.Names, nom)
 		cat.Badges[nom] = badge
 		if qualifie != "" {
@@ -362,6 +385,8 @@ func (ix Index) Catalogue(r Recherche, installes []Installe) *Catalog {
 	}
 	if !r.Installes {
 		ix.Parcourir(r, poser)
+	} else if r.Mot != "" {
+		cat.MotConnu = ix.connait(r.Mot)
 	}
 
 	ajouts := false
@@ -374,11 +399,19 @@ func (ix Index) Catalogue(r Recherche, installes []Installe) *Catalog {
 			if r.Installes { // l'index n'a pas été parcouru : la fiche se cherche au nom
 				badge, qualifie, ok = ix.Trouver(p.Nom)
 			}
-			if !ok {
-				badge = p.Badge
+			if _, renvoi := lireBadge(badge); !ok || !renvoi.Aucun() {
+				badge, qualifie = p.Badge, "" // ce qui est installé est un paquet, pas un renvoi
 			}
 			poser(p.Nom, badge, qualifie)
 			ajouts = true
+		} else if rv, renvoi := cat.Renvois[p.Nom]; renvoi {
+			// Un nom, deux choses. Le nom court d'un paquet de tap est ce paquet-là, installé.
+			// Sinon c'est un homonyme : le cask « dash » est installé, mais la ligne parle de
+			// la formule dont « dash » est l'alias.
+			if NomCourt(rv.Vers) != p.Nom {
+				continue
+			}
+			delete(cat.Renvois, p.Nom)
 		}
 		cat.Installed[p.Nom] = true
 		if p.Version != "" {
@@ -396,6 +429,11 @@ type Source struct {
 	Fichier string
 	TTL     time.Duration
 }
+
+// SansAge est la durée d'une source que rien ne périme : elle doit seulement exister, et ne
+// pas être plus récente que le catalogue. C'est celle d'une liste refaite avec une autre, dont
+// l'âge est déjà surveillé.
+const SansAge = time.Duration(math.MaxInt64)
 
 // IndexAJour dit si un catalogue trié peut servir sans être refait : il existe, aucune de
 // ses sources n'est périmée, et aucune n'est plus récente que lui. Regarder les sources, et

@@ -20,6 +20,30 @@ lives in the git history.
   `jg outdated` suggests `jg upgrade` on Windows as well. (#226)
 - **`install`, `uninstall`, `info`, `pin` and `unpin` without a name say so with winget**,
   with the command to type, before any manager runs. (#226)
+- **`⏎` no longer installs another package when the name you typed is a valid one.** `brew
+  install python` installed `python-argcomplete`, `brew install gpg` the cask `gpg-suite`,
+  `pacman -S gnome` the game `gnome-2048`: jigger did not know these names, and completed them
+  with the first package that starts the same way. Homebrew aliases and former names, and pacman
+  groups, are now in the catalog, and the popup shows what they stand for (`→ python@3.15`,
+  `group of 58 packages`). A name that a pacman package provides (`vscode → code`) shows up once
+  typed in full. All of them run exactly as typed; `⏎` still completes a name you have only
+  started, and a sub-command. (#211)
+- **`⏎` no longer removes another package when the one you named is not installed.** `brew
+  uninstall node` removed `node-sass` when only that one was installed. The line now runs as
+  typed, the popup says that "node" is not installed, and `↓` enters the list. (#211)
+- **`jigger config` fits the width of the terminal.** At 100 columns in French, the key that
+  saves and quits was cut out of the footer, `[environnement]` touched the description, and a
+  long value such as `JIGGER_CACHE_DIR` hid the rest of its row. The footer now goes on to a
+  second line when it has to, columns always keep a gap, and a long value ends with `…` when
+  there is no room for it; while you edit it, the field scrolls inside its column. (#213)
+- **`jg outdated` lists the scoop applications by name**, in the same order on each run. The
+  order used to be random, so two runs could not be compared with `diff`. (#227)
+
+### Changed
+
+- **Thirteen cask names that are also formula aliases now need `--cask`** (`dash`, `rio`,
+  `mediainfo`…). For `brew install dash`, Homebrew installs the formula `dash-shell`; jigger
+  used to add `--cask`. The popup shows `→ dash-shell`. (#211)
 
 ## [v0.23.0] — 2026-12-24
 

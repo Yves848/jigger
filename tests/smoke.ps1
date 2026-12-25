@@ -499,7 +499,10 @@ try {
     # Les octets UTF-8 de « Jérôme », posés sans littéral : un littéral accentué dépendrait
     # de l'encodage sous lequel ce fichier a été enregistré.
     $nom = [Text.Encoding]::UTF8.GetString([byte[]](0x4A, 0xC3, 0xA9, 0x72, 0xC3, 0xB4, 0x6D, 0x65))
-    $cheminAccentue = "C:\Users\$nom\jigger"
+    # Le chemin est un vrai chemin de la plateforme, dans le dossier jetable de la suite : le
+    # module et ce qu'il lance en fond y écrivent. Un « C:\Users\… » en dur n'est, hors de
+    # Windows, qu'un nom relatif — un dossier de ce nom apparaissait là où l'on se trouvait (#210).
+    $cheminAccentue = Join-Path (Join-Path $cache $nom) 'jigger'
     [IO.File]::WriteAllText($confAccents, "cache_dir = $cheminAccentue`n",
         (New-Object Text.UTF8Encoding $false))
 
@@ -514,23 +517,23 @@ try {
     # vu. CP850 n'existe pas partout (.NET Core hors Windows ne la fournit pas), donc le cas
     # est ANNONCÉ plutôt que fatal — la suite doit rester verte sur macOS et Linux, comme
     # l'en-tête de ce fichier le veut.
-    # Hors de Windows, ce chemin est un nom de fichier relatif : le module y crée un cache là où
-    # il tourne. Autant que ce soit dans le dossier jetable de la suite — y compris pour ce
-    # qu'il lance en fond, qui suit le dossier du processus et non celui de PowerShell.
-    $reponse = & pwsh -NoProfile -WorkingDirectory $cache -Command '
-        [Environment]::CurrentDirectory = $PWD.ProviderPath
+    $reponse = & pwsh -NoProfile -Command '
         try { [Console]::OutputEncoding = [Text.Encoding]::GetEncoding(850) } catch { }
         $page = [Console]::OutputEncoding.CodePage
         Import-Module $env:JIGGER_MODULE_SONDE -Force
         try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
-        [Console]::Out.Write("$page`t$($env:JIGGER_CACHE_DIR)")
+        $etat = & (Get-Module jigger) { $script:StatusFile }
+        [Console]::Out.Write("$page`t$($env:JIGGER_CACHE_DIR)`t$etat")
     '
-    $page, $obtenu = ($reponse -split "`t", 2)
+    $page, $obtenu, $etatLu = ($reponse -split "`t", 3)
 
     if ($page -ne '850') {
         Write-Host "  (ignoré : page de code $page, CP850 indisponible ici — rien n'est éprouvé)"
     } else {
         check 'un cache_dir accentué traverse l''export' $obtenu $cheminAccentue
+        # Le réglage arrivé, encore faut-il que le module s'en serve : un chemin que la
+        # plateforme ne sait pas lire le laissait sans fichier d'état, et la suite passait (#210).
+        check 'le module lit son état dans ce cache_dir' $etatLu (Join-Path $cheminAccentue 'status')
     }
 } finally {
     $env:JIGGER_CONFIG = $configInitial

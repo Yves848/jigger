@@ -136,6 +136,35 @@ func TestOutdatedIn(t *testing.T) {
 	}
 }
 
+// `jg outdated` se compare d'un lancement à l'autre : l'ordre ne doit rien au parcours d'une
+// map (#227). Une application installée dans les deux racines y garde celle de l'utilisateur
+// en premier, que Retards retient.
+func TestOutdatedAppsInOrdonne(t *testing.T) {
+	root, global := t.TempDir(), t.TempDir()
+	for _, nom := range []string{"yazi", "7zip", "git", "neovim", "bat", "fzf"} {
+		manifeste(t, root, "main", nom, "2")
+		installe(t, root, nom, "1", "main", false)
+	}
+	manifeste(t, root, "main", "curl", "2")
+	installe(t, global, "curl", "1", "main", false)
+	installe(t, global, "git", "0", "main", false)
+
+	want := []string{"7zip 1", "bat 1", "curl 1", "fzf 1", "git 1", "git 0", "neovim 1", "yazi 1"}
+	for range 20 {
+		apps, err := OutdatedAppsIn(root, global)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, a := range apps {
+			got = append(got, a.Nom+" "+a.Installee)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("OutdatedAppsIn = %v, attendu %v", got, want)
+		}
+	}
+}
+
 func TestOutdatedInRacineAbsente(t *testing.T) {
 	n, err := OutdatedIn(filepath.Join(t.TempDir(), "nexiste-pas"), "")
 	if err != nil || n != 0 {
