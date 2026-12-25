@@ -11,6 +11,16 @@ lives in the git history.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`jg upgrade` without a name upgrades everything with winget too.** It ran `winget upgrade
+  --id` with no value, which winget rejects, and scoop was then never upgraded. It now runs
+  `winget upgrade --all`: every available upgrade, installers included, one after another.
+  License agreements are still asked for, unless you add `--yes`. The total under
+  `jg outdated` suggests `jg upgrade` on Windows as well. (#226)
+- **`install`, `uninstall`, `info`, `pin` and `unpin` without a name say so with winget**,
+  with the command to type, before any manager runs. (#226)
+
 ## [v0.23.0] — 2026-12-24
 
 The popup, redrawn, and ten times faster on a large catalog. It shows up at every keystroke,

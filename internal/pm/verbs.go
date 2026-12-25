@@ -59,6 +59,10 @@ type Binding struct {
 	Build  func(args []string) []string           // argv calculé — le cas rétif
 	Direct func(args []string) ([]Package, error) // sans sous-processus du tout
 
+	// SansNom remplace Native quand la ligne ne nomme aucun paquet : `upgrade --all` là où
+	// un nom donne `upgrade --id {arg}`. MarqueurTous y reçoit les drapeaux tapés.
+	SansNom []string
+
 	Pool  Pool   // où chercher les candidats
 	Parse Parser // nil → la sortie est relayée telle quelle
 }
@@ -75,6 +79,9 @@ func (b Binding) Argv(args []string) [][]string {
 	if b.Build != nil {
 		return [][]string{b.Build(args)}
 	}
+	if b.SansNom != nil && !nomme(args) {
+		return [][]string{developper(b.SansNom, args)}
+	}
 	if !contient(b.Native, MarqueurUn) {
 		return [][]string{developper(b.Native, args)}
 	}
@@ -90,10 +97,23 @@ func (b Binding) Argv(args []string) [][]string {
 
 // ExigeNom dit si la liaison n'a pas de sens sans nom de paquet : son MarqueurUn est la
 // valeur d'une option (`--id {arg}`), et le retirer laisserait l'option orpheline. Seul
-// (`upgrade {arg}`), il se retire sans dommage.
+// (`upgrade {arg}`), il se retire sans dommage ; et SansNom dit quoi faire à la place.
 func (b Binding) ExigeNom() bool {
+	if b.SansNom != nil {
+		return false
+	}
 	for i, mot := range b.Native {
 		if mot == MarqueurUn && i > 0 && strings.HasPrefix(b.Native[i-1], "-") {
+			return true
+		}
+	}
+	return false
+}
+
+// nomme dit si l'un des arguments est un nom : aucun paquet ne commence par « - ».
+func nomme(args []string) bool {
+	for _, a := range args {
+		if !strings.HasPrefix(a, "-") {
 			return true
 		}
 	}
@@ -155,6 +175,8 @@ func (b Binding) Valid() error {
 		return errors.New("liaison avec plusieurs façons d'agir")
 	case b.Direct != nil && b.Parse != nil:
 		return errors.New("Direct rend déjà des Package : Parse est de trop")
+	case b.SansNom != nil && b.Native == nil:
+		return errors.New("SansNom ne remplace que Native")
 	}
 	return nil
 }

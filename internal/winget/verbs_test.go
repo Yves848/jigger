@@ -59,3 +59,20 @@ func TestWingetNeSaitNiCleanupNiDoctor(t *testing.T) {
 		}
 	}
 }
+
+// `jg upgrade` met tout à jour, comme chez les autres gestionnaires (#226). Les drapeaux
+// suivent dans le même appel, et un nom ramène à `--id`.
+func TestArgvWingetUpgradeSansNom(t *testing.T) {
+	b := New().Verbs()["upgrade"]
+	for _, c := range []struct{ args, attendu []string }{
+		{nil, []string{"upgrade", "--all"}},
+		{[]string{"--silent", "--include-unknown"}, []string{"upgrade", "--all", "--silent", "--include-unknown"}},
+		{[]string{"Git.Git"}, []string{"upgrade", "--id", "Git.Git"}},
+	} {
+		lignes := b.Argv(c.args)
+		if len(lignes) != 1 {
+			t.Fatalf("%v : %v, attendu une seule invocation", c.args, lignes)
+		}
+		egal(t, lignes[0], c.attendu)
+	}
+}
