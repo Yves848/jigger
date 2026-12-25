@@ -509,6 +509,18 @@ jg install $(jg search fd --select)
 `--select` draws the view on the terminal and sends only the chosen names — one per line
 — down the pipe. `JIGGER_PAGER=0` disables the automatic view entirely.
 
+Without a terminal at all (cron, CI), `--select` prints nothing, says why on the error output
+and exits with code 2.
+
+**Leaving with `^G` sends no name, and the command around still runs.** `jg upgrade $(jg
+outdated --select)` then upgrades everything, as `jg upgrade` alone does. Pick the names first
+when no name means "all":
+
+```sh
+names=$(jg outdated --select)
+[ -n "$names" ] && jg upgrade $(echo "$names")
+```
+
 ### How the manager gets chosen
 
 jigger looks the name up in the catalog of each manager present:

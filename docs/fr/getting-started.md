@@ -509,6 +509,18 @@ jg install $(jg search fd --select)
 `--select` dessine la vue sur le terminal et n'envoie que les noms retenus — un par ligne
 — dans le tube. `JIGGER_PAGER=0` désarme complètement la vue automatique.
 
+Sans aucun terminal (cron, CI), `--select` n'imprime rien, dit pourquoi sur la sortie d'erreur
+et sort avec le code 2.
+
+**Quitter par `^G` n'envoie aucun nom, et la commande autour s'exécute quand même.** `jg
+upgrade $(jg outdated --select)` met alors tout à jour, comme `jg upgrade` seul. Choisis les
+noms d'abord quand « aucun nom » veut dire « tous » :
+
+```sh
+noms=$(jg outdated --select)
+[ -n "$noms" ] && jg upgrade $(echo "$noms")
+```
+
 ### Comment le gestionnaire est choisi
 
 jigger cherche le nom dans le catalogue de chacun des gestionnaires présents :

@@ -11,6 +11,14 @@ lives in the git history.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`jg install $(jg search fd --select)` opens the view.** Inside a command substitution or
+  before a pipe, `--select` refused to draw and sent the whole table, header included, to the
+  command waiting for names. It now draws on the terminal and sends only the chosen names.
+  Without any terminal (cron, CI) it still refuses, but prints nothing and exits with code 2.
+  (#224)
+
 ## [v0.23.0] — 2026-12-24
 
 The popup, redrawn, and ten times faster on a large catalog. It shows up at every keystroke,
