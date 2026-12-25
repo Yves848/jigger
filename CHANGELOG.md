@@ -11,6 +11,17 @@ lives in the git history.
 
 ## [Unreleased]
 
+### Fixed
+
+- **zsh: the configuration file is read even when the binary shows up after the shell
+  started.** Since 0.22.1 the popup came back by itself after a `brew link` or a `make
+  install`, but with the default settings: `rows = 5` in the file still gave 8 rows, and
+  `JIGGER_PAGER`, `JIGGER_CACHE_DIR` or `JIGGER_THEME`, set without `export`, never reached the
+  binary. The plugin now reads the settings on the first line that uses the binary, and
+  redoes what it had set up from the defaults: keys, watched commands, language, prompt
+  block. A key the file does not want goes back to what it did before. That first line has to
+  start with a command jigger watches by default, or with one from `JIGGER_COMMANDS`. (#207)
+
 ## [v0.23.0] — 2026-12-24
 
 The popup, redrawn, and ten times faster on a large catalog. It shows up at every keystroke,

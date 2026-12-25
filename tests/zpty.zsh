@@ -848,6 +848,113 @@ FINCAS
             print \$a\$b\$c" 2>/dev/null)
   check "verdict negatif borne a la ligne, binaire repris a la suivante" "$rejoue" '110'
 
+  print -r -- "→ le binaire paraît après le chargement : la configuration est lue alors (#207)"
+  # Le greffon est chargé sans binaire, puis le binaire entre dans le PATH et une ligne
+  # commence : ce que fait un `make install` ou un `brew link` en cours de session.
+  local tard=${TMPDIR:-/tmp}/jigger-zpty-tard.zsh conf=${TMPDIR:-/tmp}/jigger-zpty-tard-config
+  local -a tot=(env -i HOME=$HOME PATH=/usr/bin:/bin JIGGER_CONFIG=$conf LANG=en_US.UTF-8 zsh -f -c)
+  cat > $tard <<RC
+charger() { source $root/shell/jigger.plugin.zsh }
+paraitre() { path=( $root /usr/bin /bin ); _jigger_line_init 2>/dev/null; _jigger_utilisable }
+transmis() { env | sed -nE 's/^JIGGER_(PAGER|CACHE_DIR|THEME|LIVE|ROWS|LANG)=(.*)/[\1=\2]/p' }
+touche() { local -a t=( \$(bindkey -- \$1) ); print -r -- "<\$1 \$t[2]>" }
+RC
+
+  print -r -- $'rows = 5\nsudo = 0\nlang = fr\ncommands = "brew apk"' > $conf
+  out=$($tot "source $tard; charger; print \"avant=\$JIGGER_ROWS\"; paraitre
+    print -r -- \"[ROWS=\$JIGGER_ROWS][SUDO=\$JIGGER_SUDO][lang=\$_jigger_lang][cmd=\$_jigger_commands]\"" 2>&1)
+  check "sans binaire : le défaut"             "$out" 'avant=8'
+  check "le fichier vaut ensuite"              "$out" '[ROWS=5][SUDO=0]'
+  check "… la langue des messages aussi"       "$out" '[lang=fr]'
+  check "… et les commandes surveillées"       "$out" '[cmd=brew apk jigger jg]'
+
+  rm -f $conf
+  out=$($tot "source $tard; JIGGER_PAGER=0; JIGGER_CACHE_DIR=/srv/essai; JIGGER_THEME=terminal
+    charger; paraitre; transmis" 2>&1)
+  check "JIGGER_PAGER, sans export, est transmis"     "$out" '[PAGER=0]'
+  check "JIGGER_CACHE_DIR, sans export, est transmis" "$out" '[CACHE_DIR=/srv/essai]'
+  check "JIGGER_THEME, sans export, est transmis"     "$out" '[THEME=terminal]'
+  out=$($tot "source $tard; charger; paraitre; transmis
+    print \"fin rows=\$JIGGER_ROWS cache=\$JIGGER_CACHE_DIR poses=\${#_jigger_poses}\"" 2>&1)
+  check "les défauts du greffon ne sont pas exportés" "$out" '[' non
+  check "… et sont reposés, tous retenus"      "$out" "fin rows=8 cache=$HOME/"
+  check "… les dix"                            "$out" 'poses=10'
+
+  # Ce que l'utilisateur a posé garde le dernier mot, avant comme après le chargement.
+  print -r -- $'rows = 5\nmin_columns = 40' > $conf
+  out=$($tot "source $tard; JIGGER_ROWS=12; charger; JIGGER_MIN_COLUMNS=50; paraitre
+    print \"[\$JIGGER_ROWS/\$JIGGER_MIN_COLUMNS]\"" 2>&1)
+  check "un choix de l'utilisateur l'emporte"  "$out" '[12/50]'
+
+  # Un popup éteint parce que CE terminal est muet le reste : c'est un constat, pas un défaut.
+  out=$($tot "source $tard; JIGGER_LIVE=1; charger; _jigger_eteindre; paraitre
+    print \"live=\$JIGGER_LIVE\"; transmis" 2>&1)
+  check "terminal muet : le popup reste éteint" "$out" 'live=0'
+  check "… et les processus fils n'en héritent pas" "$out" '[LIVE=0]' non
+
+  # Les touches sont prises au chargement, avec les défauts : il faut rendre celles que le
+  # fichier ne voulait pas, à qui les avait.
+  print -r -- 'key = "^X^F"' > $conf
+  out=$($tot "source $tard; bindkey '^I' menu-complete; charger; touche '^I'; paraitre
+    touche '^I'; touche '^X^F'" 2>&1)
+  check "touche du fichier : prise"            "$out" '<^X^F _jigger_widget>'
+  check "… et ⇥ rendue à qui l'avait"          "$out" '<^I menu-complete>'
+  print -r -- 'live = 0' > $conf
+  out=$($tot "source $tard; bindkey '^N' menu-complete; charger; paraitre
+    for t in '^N' '^R' '^M' '^[[A' '^[OB' '^I'; do touche \$t; done; print live=\$JIGGER_LIVE" 2>&1)
+  check "popup refusé par le fichier : éteint" "$out" 'live=0'
+  check "… ^N rendue"                          "$out" '<^N menu-complete>'
+  check "… ^R rendue"                          "$out" '<^R history-incremental-search-backward>'
+  check "… ⏎ rendue"                           "$out" '<^M accept-line>'
+  check "… ↑ rendue"                           "$out" '<^[[A up-line-or-history>'
+  check "… ↓ rendue"                           "$out" '<^[OB down-line-or-history>'
+  check "… ⇥ gardée, pour le sélecteur"        "$out" '<^I _jigger_widget>'
+
+  # Le bloc de prompt, armé par le fichier : sa fonction n'existait pas au chargement.
+  print -r -- 'prompt = 1' > $conf
+  out=$($tot "source $tard; charger; paraitre; JIGGER_CACHE_DIR=/nulle/part
+    _jigger_last_refresh=\$EPOCHSECONDS; _jigger_precmd; print \"rc=\$? prompt=\$JIGGER_PROMPT\"" 2>&1)
+  check "prompt = 1 : le bloc est armé"        "$out" 'rc=0 prompt=1'
+  check "… sans fonction manquante"            "$out" 'not found' non
+
+  # Le fichier peut désigner un AUTRE binaire : c'est lui qu'il faut alors juger.
+  print -r -- 'bin = /nulle/part/jigger' > $conf
+  out=$($tot "source $tard; charger; paraitre; print \"rc=\$? bin=\$JIGGER_BIN\"" 2>&1)
+  check "bin du fichier : jugé à son tour"     "$out" 'rc=1 bin=/nulle/part/jigger'
+  check "… et la plainte le nomme"             "$out" '"/nulle/part/jigger" not found'
+
+  # L'export ne se paie qu'une fois : ni s'il a réussi au chargement, ni une fois rattrapé.
+  local compte=${TMPDIR:-/tmp}/jigger-zpty-compte
+  mkdir -p $compte
+  print -r -- $'#!/bin/sh\necho "$*" >> '$compte$'/appels\nexec '$bin' "$@"' > $compte/jigger
+  chmod +x $compte/jigger
+  rm -f $conf
+  out=$($tot "source $tard; charger; path=( $compte \$path )
+    for i in 1 2 3; do _jigger_line_init 2>/dev/null; _jigger_utilisable; done
+    print \"tard=\$(grep -c -- --export $compte/appels)\"
+    : > $compte/appels; charger; _jigger_utilisable; print \"tot=\$(grep -c -- --export $compte/appels)\"" 2>&1)
+  check "un seul export après coup"            "$out" 'tard=1'
+  check "un seul quand il a réussi au chargement" "$out" 'tot=1'
+  rm -rf $compte $tard
+
+  # Et à l'écran : le PREMIER cadre a déjà la bonne hauteur, sous nounset et err_exit
+  # compris — la lecture se fait dans un widget, avec les options de l'utilisateur.
+  local tard_rc=${TMPDIR:-/tmp}/jigger-zpty-tard-rc.zsh options
+  print -r -- 'rows = 5' > $conf
+  for options in '' 'setopt nounset err_exit'; do
+    _jigger_rc $tard_rc "for v in \${(k)parameters[(I)JIGGER_*]}; do unset \$v; done
+export JIGGER_LANG=fr JIGGER_CONFIG=$conf; PATH=/usr/bin:/bin
+arrive() { path=( $root \$path ) }"
+    print -r -- "$options" >> $tard_rc
+    out=$(visible "$(jigger_etapes $tard_rc T:$'brew \x15arrive\n' T:'brew ')")
+    check "sans binaire : aucun cadre ${options:+($options)}" "${out%%§2§*}" '╭─' non
+    out=${out##*§2§}
+    check "binaire arrivé : le cadre paraît ${options:+($options)}" "$out" '╭─ brew'
+    out=${${out#*╭─}%%╰*}
+    check "… à la hauteur du fichier, dès le premier ${options:+($options)}" "=${#${(f)out}}=" '=6='
+  done
+  rm -f $tard_rc $conf
+
   print -r -- "→ le greffon se charge et sert sous « setopt nounset » (#205)"
   # Sous nounset, lire une variable absente est une erreur : au chargement, elle interrompt
   # le `source` et le greffon n'est pas installé du tout ; à la frappe, elle s'écrit
