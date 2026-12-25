@@ -11,6 +11,26 @@ lives in the git history.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`⏎` no longer installs another package when the name you typed is a valid one.** `brew
+  install python` installed `python-argcomplete`, `brew install gpg` the cask `gpg-suite`,
+  `pacman -S gnome` the game `gnome-2048`: jigger did not know these names, and completed them
+  with the first package that starts the same way. Homebrew aliases and former names, and pacman
+  groups, are now in the catalog, and the popup shows what they stand for (`→ python@3.15`,
+  `group of 58 packages`). A name that a pacman package provides (`vscode → code`) shows up once
+  typed in full. All of them run exactly as typed; `⏎` still completes a name you have only
+  started, and a sub-command. (#211)
+- **`⏎` no longer removes another package when the one you named is not installed.** `brew
+  uninstall node` removed `node-sass` when only that one was installed. The line now runs as
+  typed, the popup says that "node" is not installed, and `↓` enters the list. (#211)
+
+### Changed
+
+- **Thirteen cask names that are also formula aliases now need `--cask`** (`dash`, `rio`,
+  `mediainfo`…). For `brew install dash`, Homebrew installs the formula `dash-shell`; jigger
+  used to add `--cask`. The popup shows `→ dash-shell`. (#211)
+
 ## [v0.23.0] — 2026-12-24
 
 The popup, redrawn, and ten times faster on a large catalog. It shows up at every keystroke,

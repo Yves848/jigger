@@ -56,7 +56,8 @@ Deux contrats distincts, volontairement indépendants (ADR-0002) :
   un tri faux y ferait disparaître des candidats, seul `pm.StoreTrie` écrit ces fichiers.
   Trois contrats facultatifs s'y ajoutent, chacun nourri par `warm` : `pm.Chercheur`,
   `pm.Retardataire` (ce que `upgrade ⇥` propose) et `pm.Descripteur` (la description du
-  candidat courant).
+  candidat courant). Un nom valide qui n'est pas celui d'un paquet — alias, groupe — est un
+  `pm.Renvoi` du catalogue, et ⏎ ne remplace jamais un nom valide (ADR-0014).
 - **`pm.Bindings`** — *action* : table déclarative `verbe → Binding{Native|Build|Direct}`, et un
   moteur unique (`internal/facade`) qui construit l'argv, exécute et normalise. Ajouter un
   verbe = ajouter une ligne à la table du gestionnaire (`verbs.go`), pas du code par verbe.
@@ -87,7 +88,7 @@ cadre (ADR-0006) — pas de boîte vide qui clignote quand `~/.ssh/config` n'exi
 ## Documentation
 
 Tout vit sous `docs/` **dans ce dépôt** (le coffre Obsidian y accède par lien symbolique —
-n'écrire jamais dans le coffre) : `adr/` (13 décisions, à lire avant de toucher un contrat),
+n'écrire jamais dans le coffre) : `adr/` (14 décisions, à lire avant de toucher un contrat),
 `plans/`, `specs/` (pas `docs/superpowers/`), `historique/AAAA-MM-JJ.md` (journal, skill
 `historiser`), `architecture/`, `fr/` (versions françaises des guides). README et guides sont
 bilingues ; les bannières « jigger X.Y.Z » (README ×2, guides ×2, site ×2) suivent `var version`
