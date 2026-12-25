@@ -31,9 +31,9 @@ func TestDescriptionDuCandidat(t *testing.T) {
 	} {
 		var res Result
 		if ligne[:2] == "jg" {
-			res = completerFacade(ligne, []pm.Manager{m}, false)
+			res = completerFacade(ligne, []pm.Manager{m}, mode{})
 		} else {
-			res = completerNatif(ligne, m, false)
+			res = completerNatif(ligne, m, mode{})
 		}
 		if len(res.Items) == 0 {
 			t.Errorf("%q : aucun candidat", ligne)

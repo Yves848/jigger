@@ -11,6 +11,13 @@ lives in the git history.
 
 ## [Unreleased]
 
+### Changed
+
+- **The space before the first letter no longer waits for the whole catalog.** `yay -S ` and
+  `jg install ` built every candidate — up to 164,000 — to print one line, "164,087 packages —
+  start typing". They now count them, about twenty times faster on the public catalogs of
+  2026-12-25. The number is the same. (#225)
+
 ## [v0.23.0] — 2026-12-24
 
 The popup, redrawn, and ten times faster on a large catalog. It shows up at every keystroke,

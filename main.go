@@ -584,9 +584,9 @@ func runRender(args []string) int {
 	// l'appel et disparaître le popup.
 	var res complete.Result
 	if !*regex && os.Getenv("JIGGER_PARTOUT") == "1" {
-		res = complete.CompletePartout(*line)
+		res = complete.CompletePartout(*line, tropDeCandidats)
 	} else {
-		res = complete.CompleteAvec(*line, *regex)
+		res = complete.CompleteAvec(*line, *regex, tropDeCandidats)
 	}
 
 	// Un fournisseur qui se tait ne fait dessiner aucun cadre : on n'émet que la ligne
@@ -640,13 +640,13 @@ func runRender(args []string) int {
 	// Contexte paquet, mot vide : on invite à taper plutôt que d'égrener le catalogue. Un
 	// cadre vide ne porte pas de touches — le popup n'y a pas la main, ⇥ et ↩ n'auraient
 	// rien à poser —, sauf ^R quand il sauve la mise (cf. etatVide).
-	if res.Executable && res.Word == "" && len(res.Items) > tropDeCandidats {
-		frame.Items, frame.Keys = nil, nil
+	if res.EnNombre > 0 {
+		frame.Keys = nil
 		cle := "popup.filter_hint"
 		if *regex {
 			cle = "popup.filter_hint_regex"
 		}
-		frame.Empty = i18n.Tf(cle, i18n.Entier(len(res.Items)))
+		frame.Empty = i18n.Tf(cle, i18n.Entier(res.EnNombre))
 	} else if len(res.Items) == 0 {
 		frame.Empty, frame.Keys = etatVide(res, *regex)
 	}

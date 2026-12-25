@@ -13,6 +13,8 @@ type vivier struct {
 	// sait lesquels attendent ; nil sinon.
 	retards pm.Retards
 	tout    bool // ne pas s'en tenir aux paquets en retard
+
+	seuil int // cf. mode.seuil
 }
 
 // reduire demande au gestionnaire ce qui est en retard, si la ligne met à jour des paquets.
@@ -31,6 +33,8 @@ func (v vivier) recherche() pm.Recherche {
 	r := v.filtre.recherche(v.seulInstalles)
 	if v.restreint() {
 		r.Garde = v.enRetard
+	} else if v.filtre.Vide {
+		r.Seuil = v.seuil
 	}
 	return r
 }

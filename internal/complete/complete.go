@@ -52,6 +52,10 @@ type Result struct {
 	// frappe —, et ⏎ ne doit donc jamais en prendre un de lui-même (cf. CompletePartout).
 	Partout bool
 
+	// EnNombre est le nombre de candidats quand le mot est vide et qu'ils dépassent le seuil
+	// donné par l'appelant : Items est alors vide. Zéro sinon (cf. CompletePartout).
+	EnNombre int
+
 	// subBrut est la sous-commande telle qu'elle a été TAPÉE. Sub, lui, est minusculé —
 	// c'est ce que les tables des gestionnaires attendent. La distinction ne servait à
 	// rien tant que toutes les sous-commandes étaient en minuscules ; elle est devenue
@@ -134,6 +138,7 @@ type mode struct {
 	regex   bool // le mot est une expression rationnelle
 	partout bool // le mot peut se trouver n'importe où dans le nom
 	tout    bool // `upgrade` propose tous les installés
+	seuil   int  // au mot vide, au-delà de tant de paquets, leur nombre suffit ; 0 : jamais
 }
 
 func (o mode) filtre(mot string) Filtre {
@@ -148,7 +153,7 @@ func chercherDans(m pm.Manager) func(pm.Recherche) *pm.Catalog {
 
 // Complete calcule le contexte et les candidats pour la ligne donnée, en interrogeant
 // le gestionnaire qu'elle nomme.
-func Complete(line string) Result { return CompleteAvec(line, false) }
+func Complete(line string) Result { return CompleteAvec(line, false, 0) }
 
 // SansRestriction est Complete sans la réduction aux paquets en retard : la même ligne, tous
 // les installés.
@@ -164,38 +169,54 @@ func SansRestriction(line string) Result {
 // CompleteAvec est Complete, en choisissant comment le mot filtre les **noms de paquets** :
 // par préfixe (le comportement historique) ou par expression rationnelle. Les verbes, les
 // sous-commandes et les options gardent leur préfixe dans les deux cas.
-func CompleteAvec(line string, regex bool) Result {
+//
+// `seuil` est pour qui ne montrerait pas une trop longue liste : au mot vide, au-delà de tant
+// de paquets, le résultat n'a que leur nombre (Result.EnNombre). Zéro demande toujours la liste.
+func CompleteAvec(line string, regex bool, seuil int) Result {
+	o := mode{regex: regex, seuil: seuil}
 	premier, _, _ := strings.Cut(strings.TrimSpace(line), " ")
 	if estFacade(premier) {
-		return completerFacade(line, managers.Available(), regex)
+		return completerFacade(line, managers.Available(), o)
 	}
-	return completerNatif(line, managers.Detect(line), regex)
+	return completerNatif(line, managers.Detect(line), o)
 }
 
 // CompletePartout est Complete, élargie : quand aucun nom de paquet ne commence par le mot,
-// elle rend ceux qui le contiennent, et le dit (Result.Partout).
-func CompletePartout(line string) Result {
+// elle rend ceux qui le contiennent, et le dit (Result.Partout). `seuil` : cf. CompleteAvec.
+func CompletePartout(line string, seuil int) Result {
 	premier, _, _ := strings.Cut(strings.TrimSpace(line), " ")
 	if estFacade(premier) {
-		return partoutFacade(line, managers.Available())
+		return partoutFacade(line, managers.Available(), seuil)
 	}
-	return partoutNatif(line, managers.Detect(line))
+	return partoutNatif(line, managers.Detect(line), seuil)
 }
 
-func partoutNatif(line string, m pm.Manager) Result {
-	res := completerNatif(line, m, false)
+func partoutNatif(line string, m pm.Manager, seuil int) Result {
+	res := completerNatif(line, m, mode{seuil: seuil})
 	if !res.introuvable() {
 		return res
 	}
 	return completeWith(line, m, chercherDans(m), mode{partout: true})
 }
 
-func partoutFacade(line string, dispo []pm.Manager) Result {
-	res := completerFacade(line, dispo, false)
+func partoutFacade(line string, dispo []pm.Manager, seuil int) Result {
+	res := completerFacade(line, dispo, mode{seuil: seuil})
 	if !res.introuvable() {
 		return res
 	}
 	return completeFacade(line, dispo, pm.Chercher, mode{partout: true})
+}
+
+// compter remplace les candidats par leur nombre quand le mot est vide et qu'ils dépassent le
+// seuil, et dit si elle l'a fait. EnNombre porte en entrant ceux que les gestionnaires n'ont
+// rendus que par leur nombre : un seul dépasse déjà le seuil.
+func (r *Result) compter(seuil int) bool {
+	total := r.EnNombre + len(r.Items)
+	if seuil <= 0 || r.Word != "" || total <= seuil {
+		return false
+	}
+	r.Items, r.EnNombre = nil, total
+	return true
 }
 
 // introuvable dit qu'un mot a été cherché dans un catalogue et qu'aucun nom ne commence par
@@ -211,16 +232,16 @@ func (r Result) introuvable() bool {
 //
 // Et quand un catalogue est chargé, c'est la partie que le mot désigne (pm.Chercher,
 // ADR-0013) : `yay -S fire` n'a que faire des 147 000 autres noms.
-func completerNatif(line string, m pm.Manager, regex bool) Result {
-	res := completeWith(line, m, chercherDans(m), mode{regex: regex})
+func completerNatif(line string, m pm.Manager, o mode) Result {
+	res := completeWith(line, m, chercherDans(m), o)
 	if res.cat == nil {
 		pm.Veiller(m)
 	}
 	return res
 }
 
-func completerFacade(line string, dispo []pm.Manager, regex bool) Result {
-	res := completeFacade(line, dispo, pm.Chercher, mode{regex: regex})
+func completerFacade(line string, dispo []pm.Manager, o mode) Result {
+	res := completeFacade(line, dispo, pm.Chercher, o)
 	for _, m := range dispo {
 		if res.catsParPM[m.Cmd()] == nil {
 			pm.Veiller(m)
@@ -313,7 +334,7 @@ func completeFacade(line string, dispo []pm.Manager, charger func(pm.Manager, pm
 		if !ok || liaison.Pool == pm.PoolAucun {
 			continue
 		}
-		v := vivier{filtre: filtre, seulInstalles: liaison.Pool == pm.PoolInstalles}
+		v := vivier{filtre: filtre, seulInstalles: liaison.Pool == pm.PoolInstalles, seuil: o.seuil}
 		seulInstalles = seulInstalles && v.seulInstalles
 		v.reduire(m, res.Sub, o.tout)
 		cat := charger(m, v.recherche())
@@ -323,7 +344,11 @@ func completeFacade(line string, dispo []pm.Manager, charger func(pm.Manager, pm
 		res.catsParPM[m.Cmd()] = cat
 		// Filtrer ici, chez le gestionnaire : c'est ce qui tient le budget.
 		res.Items = append(res.Items, v.candidats(cat, m.Cmd())...)
+		res.EnNombre += cat.EnNombre
 		res.Restreint = res.Restreint || v.restreint()
+	}
+	if res.compter(o.seuil) {
+		return res
 	}
 	if len(res.Items) == 0 && res.Restreint {
 		res.Note = i18n.T("popup.no_update")
@@ -446,11 +471,18 @@ func completeWith(line string, m pm.Manager, charger func(pm.Recherche) *pm.Cata
 		}
 	default: // paquet
 		res.Catalogue, res.Partout, res.filtre = true, o.partout, filtre
-		v := vivier{filtre: filtre, seulInstalles: m.InstalledOnly(sub)}
+		if !res.Executable {
+			o.seuil = 0 // le popup montre une liste d'hôtes en entier, si longue soit-elle
+		}
+		v := vivier{filtre: filtre, seulInstalles: m.InstalledOnly(sub), seuil: o.seuil}
 		v.reduire(m, sub, o.tout)
 		cat := charger(v.recherche())
 		res.cat = cat
-		res.Items, res.Restreint = ranger(v.candidats(cat, ""), word, v.seulInstalles), v.restreint()
+		res.Items, res.EnNombre, res.Restreint = v.candidats(cat, ""), cat.EnNombre, v.restreint()
+		if res.compter(o.seuil) {
+			break
+		}
+		res.Items = ranger(res.Items, word, v.seulInstalles)
 		if len(res.Items) == 0 {
 			res.Note = cat.Note
 			if res.Note == "" && res.Restreint {

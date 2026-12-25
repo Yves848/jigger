@@ -228,6 +228,13 @@ func BenchmarkCatalogue150000(b *testing.B) {
 			ix.Catalogue(r, installes)
 		}
 	})
+	b.Run("nombre", func(b *testing.B) {
+		for b.Loop() {
+			r := Recherche{Seuil: 300}
+			ix, _ := LireIndex("essai", r)
+			ix.Catalogue(r, installes)
+		}
+	})
 	b.Run("balayage", func(b *testing.B) {
 		for b.Loop() {
 			data, _ := os.ReadFile(filepath.Join(CacheDir(), "essai"))
@@ -257,6 +264,47 @@ func TestLesLignesDemesureesSeCherchentAussi(t *testing.T) {
 		ix, _ := LireIndex("essai", r)
 		if got := len(ix.Catalogue(r, nil).Names); got != c.n {
 			t.Errorf("début de %d caractère(s) %.6q : %d nom(s), attendu %d", len(c.debut), c.debut, got, c.n)
+		}
+	}
+}
+
+// Au-delà du seuil, le nombre seul — et le même que celui de la liste : les lignes du
+// catalogue, plus les installés qu'il ne connaît pas, chacun compté une fois (#225).
+func TestAuDelaDuSeuilSeulLeNombreEstRendu(t *testing.T) {
+	t.Setenv("JIGGER_CACHE_DIR", t.TempDir())
+	lignes, installes := catalogueFabrique(20_000)
+	nom, _, _ := strings.Cut(lignes[0], "\t")
+	installes = append(installes,
+		Installe{"fire-maison", "2.0", BadgeAUR}, // hors catalogue, listé deux fois
+		Installe{nom, "1.0", BadgeAUR}, Installe{nom, "1.1", BadgeAUR},
+		Installe{"FIRE-MAISON", "1.0", BadgeAUR}, // un autre nom, à la casse près
+		Installe{"", "1.0", BadgeAUR})
+	if err := StoreTrie("essai", lignes); err != nil {
+		t.Fatal(err)
+	}
+	balaye := parBalayage(lignes, installes)
+
+	for _, seulInstalles := range []bool{false, true} {
+		n := len(fiches(balaye, seulInstalles))
+		for _, c := range []struct{ seuil, nombre, noms int }{
+			{0, 0, n}, {n + 1, 0, n}, {n, 0, n}, {n - 1, n, 0}, {1, n, 0},
+		} {
+			r := Recherche{Installes: seulInstalles, Seuil: c.seuil}
+			ix, _ := LireIndex("essai", r)
+			cat := ix.Catalogue(r, installes)
+			if cat.EnNombre != c.nombre || len(cat.Names) != c.noms {
+				t.Errorf("installés=%v, seuil %d : nombre %d et %d nom(s), attendu %d et %d",
+					seulInstalles, c.seuil, cat.EnNombre, len(cat.Names), c.nombre, c.noms)
+			}
+		}
+	}
+
+	// Une recherche qui ne prend pas tout rend toujours ses noms.
+	for _, r := range []Recherche{{Debut: "f"}, {Contient: "f"}, {Garde: func(string) bool { return true }}} {
+		r.Seuil = 1
+		ix, _ := LireIndex("essai", r)
+		if cat := ix.Catalogue(r, installes); cat.EnNombre != 0 || len(cat.Names) < 2 {
+			t.Errorf("%+v : nombre %d et %d nom(s)", r, cat.EnNombre, len(cat.Names))
 		}
 	}
 }

@@ -248,6 +248,42 @@ func TestRenderEnterAuMotVide(t *testing.T) {
 	}
 }
 
+// Au mot vide, une liste trop longue laisse place au nombre de paquets, et rien n'est choisi :
+// ⏎ et ⇥ laissent la ligne telle quelle. À une entrée près, la liste revient.
+func TestRenderAnnonceLeNombreDePaquets(t *testing.T) {
+	t.Setenv("JIGGER_LANG", "fr")
+	i18n.Recharger()
+	defer i18n.Recharger()
+	t.Setenv("JIGGER_CACHE_DIR", t.TempDir())
+	t.Setenv("HOMEBREW_PREFIX", t.TempDir())
+	t.Setenv("PATH", "")
+	t.Setenv("JIGGER_PARTOUT", "1")
+
+	for _, c := range []struct {
+		n             int
+		drapeau       string
+		compte, cadre string
+	}{
+		{tropDeCandidats, "--regex=false", "count=300\tsel=0\t", "f000"},
+		{tropDeCandidats + 1, "--regex=false", "count=0\tsel=-1\texec=1\tenter=0\tleft=brew install \n", "301 paquets — commence à taper"},
+		{tropDeCandidats + 1, "--regex", "count=0\tsel=-1\texec=1\tenter=0\tleft=brew install \n", "301 paquets — tape un motif"},
+	} {
+		noms := make([]string, c.n)
+		for i := range noms {
+			noms[i] = fmt.Sprintf("f%03d", i)
+		}
+		if err := pm.StoreTrie("brew-index", noms); err != nil {
+			t.Fatal(err)
+		}
+		sortie := capturerStdout(t, func() {
+			runRender([]string{"--line", "brew install ", c.drapeau, "--color", "never"})
+		})
+		if !strings.HasPrefix(sortie, c.compte) || !strings.Contains(sortie, c.cadre) {
+			t.Errorf("%d paquets, %s : attendu %q et « %s »\n%s", c.n, c.drapeau, c.compte, c.cadre, sortie)
+		}
+	}
+}
+
 // Quand rien ne commence par le mot, les noms qui le contiennent sont montrés, et aucun
 // n'est courant : ⏎ laisse la ligne telle quelle (#220). C'est la garde qui empêche une
 // faute de frappe d'installer un inconnu ; elle tient en trois champs, sel, enter et left.

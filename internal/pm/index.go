@@ -42,6 +42,10 @@ type Recherche struct {
 	Garde func(nom string) bool
 	// Installes ne retient que les paquets installés.
 	Installes bool
+	// Seuil, s'il n'est pas nul, dit qu'au-delà de tant de noms leur nombre suffit : le
+	// catalogue rendu peut alors n'avoir que lui (Catalog.EnNombre). Il ne vaut que pour une
+	// recherche qui prend tout. Un gestionnaire peut l'ignorer et rendre les noms.
+	Seuil int
 }
 
 // Retient dit si un nom répond à la recherche, sans juger s'il est installé.
@@ -347,7 +351,18 @@ type Installe struct{ Nom, Version, Badge string }
 
 // Catalogue bâtit ce que la recherche demande : les lignes retenues, et les installés
 // marqués. Un installé absent du catalogue y entre avec son propre badge.
+//
+// Au-delà de r.Seuil noms, elle n'en rend que le nombre : bâtir les tables de 164 000 paquets
+// pour les compter coûtait 150 ms à la frappe qui précède la première lettre (#225).
 func (ix Index) Catalogue(r Recherche, installes []Installe) *Catalog {
+	if r.Seuil > 0 && r.Debut == "" && r.Contient == "" && r.Garde == nil {
+		if n := ix.compter(r.Installes, installes); n > r.Seuil {
+			cat := NewCatalog()
+			cat.EnNombre = n
+			return cat
+		}
+	}
+
 	n := 0
 	if r.Debut == "" && r.Contient == "" && r.Garde == nil && !r.Installes {
 		n = bytes.Count(ix.lignes, []byte{'\n'})
@@ -389,6 +404,29 @@ func (ix Index) Catalogue(r Recherche, installes []Installe) *Catalog {
 		cat.Sort()
 	}
 	return cat
+}
+
+// compter rend le nombre de noms qu'aurait le catalogue entier, ou ses seuls installés, sans
+// le bâtir : un nom par ligne, plus les installés qui n'ont pas la leur.
+func (ix Index) compter(seulInstalles bool, installes []Installe) int {
+	n := 0
+	if !seulInstalles {
+		n = bytes.Count(ix.lignes, []byte{'\n'})
+	}
+	vus := make(map[string]bool, len(installes))
+	for _, p := range installes {
+		if p.Nom == "" || vus[p.Nom] {
+			continue
+		}
+		vus[p.Nom] = true
+		if !seulInstalles {
+			if _, _, connu := ix.Trouver(p.Nom); connu {
+				continue
+			}
+		}
+		n++
+	}
+	return n
 }
 
 // Source est une liste brute dont un catalogue trié est tiré, et sa durée de validité.
