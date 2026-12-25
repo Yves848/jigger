@@ -16,7 +16,8 @@ import (
 )
 
 // catalogues donne à chaque gestionnaire un petit catalogue sur disque, et des installés dont
-// l'un n'y figure pas. scoop reste en dessous du seuil des tests, les autres au-dessus.
+// l'un n'y figure pas. Les alias et les groupes n'y comptent pas : au mot vide, la liste les
+// tait (ADR-0014). scoop reste en dessous du seuil des tests, les autres au-dessus.
 func catalogues(t *testing.T) (dispo []pm.Manager) {
 	t.Helper()
 	compterWarm(t)
@@ -41,13 +42,15 @@ func catalogues(t *testing.T) (dispo []pm.Manager) {
 	}
 
 	t.Setenv("HOMEBREW_PREFIX", filepath.Join(base, "brew"))
-	dossiers("brew/Cellar/f00/1.0", "brew/Cellar/maison/1.0", "brew/Caskroom/maison/1.0", "brew/Cellar/residu")
-	ranger(pm.StoreTrie, "brew-index", append(serie("f", "\tF", 20), serie("c", "\tC", 5)...)...)
+	dossiers("brew/Cellar/f00/1.0", "brew/Cellar/maison/1.0", "brew/Caskroom/maison/1.0", "brew/Cellar/residu",
+		"brew/Caskroom/dash/1.0") // un cask installé dont le nom est aussi l'alias d'une formule
+	ranger(pm.StoreTrie, "brew-noms-index",
+		append(append(serie("f", "\tF", 20), serie("c", "\tC", 5)...), "alias\tF>f00", "dash\tF>f01")...)
 
 	t.Setenv("JIGGER_PACMAN_LOCAL", filepath.Join(base, "alpm"))
 	dossiers("alpm/p00-1.0-1", "alpm/hors-depot-1.0-1")
-	ranger(pm.StoreTrie, "pacman-index", serie("p", "\tR", 15)...)
-	ranger(pm.StoreTrie, "yay-index", append(serie("p", "\tR", 15), serie("a", "\tA", 15)...)...)
+	ranger(pm.StoreTrie, "pacman-noms-index", append(serie("p", "\tR", 15), "groupe\tR>*3")...)
+	ranger(pm.StoreTrie, "yay-noms-index", append(append(serie("p", "\tR", 15), serie("a", "\tA", 15)...), "groupe\tR>*3")...)
 
 	ranger(pm.StoreTrie, "winget-index", serie("W.", "\tW", 12)...)
 	ranger(pm.Store, "winget-installed", "W.00\t1.0", "ARP\\Truc\t2.0")
@@ -92,17 +95,17 @@ func TestLeNombreEstCeluiDeLaListe(t *testing.T) {
 		ligne string
 		n     int
 	}{
-		{"brew install ", 26}, {"pacman -S ", 16}, {"yay -S ", 31}, {"winget install ", 13},
+		{"brew install ", 27}, {"pacman -S ", 16}, {"yay -S ", 31}, {"winget install ", 13},
 		{"scoop install ", 2}, {"plug install ", 12},
 	} {
 		verifier(c.ligne, c.n, func(o mode) Result { return completerNatif(c.ligne, dispo[i], o) })
 	}
-	verifier("brew uninstall ", 2, func(o mode) Result { return completerNatif("brew uninstall ", dispo[0], o) })
+	verifier("brew uninstall ", 3, func(o mode) Result { return completerNatif("brew uninstall ", dispo[0], o) })
 
 	facade := func(ligne string) func(o mode) Result {
 		return func(o mode) Result { return completerFacade(ligne, dispo, o) }
 	}
-	const jg = 26 + 31 + 13 + 2 + 12 // pacman ne pilote pas « install » : yay le fait (ADR-0007)
+	const jg = 27 + 31 + 13 + 2 + 12 // pacman ne pilote pas « install » : yay le fait (ADR-0007)
 	verifier("jg install ", jg, facade("jg install "))
 	// Entre les deux : certains gestionnaires dépassent le seuil à eux seuls, d'autres non.
 	if res := completerFacade("jg install ", dispo, mode{seuil: 14}); res.EnNombre != jg || len(res.Items) != 0 {

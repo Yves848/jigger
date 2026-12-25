@@ -15,11 +15,25 @@ lives in the git history.
 
 - **The space before the first letter no longer waits for the whole catalog.** `yay -S ` and
   `jg install ` built every candidate — up to 164,000 — to print one line, "164,087 packages —
-  start typing". They now count them, about twenty times faster on the public catalogs of
+  start typing". They now count them, more than ten times faster on the public catalogs of
   2026-12-25. The number is the same. (#225)
+- **Thirteen cask names that are also formula aliases now need `--cask`** (`dash`, `rio`,
+  `mediainfo`…). For `brew install dash`, Homebrew installs the formula `dash-shell`; jigger
+  used to add `--cask`. The popup shows `→ dash-shell`. (#211)
 
 ### Fixed
 
+- **`⏎` no longer installs another package when the name you typed is a valid one.** `brew
+  install python` installed `python-argcomplete`, `brew install gpg` the cask `gpg-suite`,
+  `pacman -S gnome` the game `gnome-2048`: jigger did not know these names, and completed them
+  with the first package that starts the same way. Homebrew aliases and former names, and pacman
+  groups, are now in the catalog, and the popup shows what they stand for (`→ python@3.15`,
+  `group of 58 packages`). A name that a pacman package provides (`vscode → code`) shows up once
+  typed in full. All of them run exactly as typed; `⏎` still completes a name you have only
+  started, and a sub-command. (#211)
+- **`⏎` no longer removes another package when the one you named is not installed.** `brew
+  uninstall node` removed `node-sass` when only that one was installed. The line now runs as
+  typed, the popup says that "node" is not installed, and `↓` enters the list. (#211)
 - **`jigger config` fits the width of the terminal.** At 100 columns in French, the key that
   saves and quits was cut out of the footer, `[environnement]` touched the description, and a
   long value such as `JIGGER_CACHE_DIR` hid the rest of its row. The footer now goes on to a

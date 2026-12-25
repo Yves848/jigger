@@ -24,3 +24,7 @@ extra firewalld-test 2.5.2-2
 extra git 2.98.0-1
 extra rustup 1.29.4-1
 extra zsh 5.9.3-1
+extra baobab 50.1-1
+extra gdm 50.2-1
+extra gnome-2048 50.1-1
+extra gnome-calculator 50.1-1

@@ -272,7 +272,7 @@ func TestRenderAnnonceLeNombreDePaquets(t *testing.T) {
 		for i := range noms {
 			noms[i] = fmt.Sprintf("f%03d", i)
 		}
-		if err := pm.StoreTrie("brew-index", noms); err != nil {
+		if err := pm.StoreTrie("brew-noms-index", noms); err != nil {
 			t.Fatal(err)
 		}
 		sortie := capturerStdout(t, func() {

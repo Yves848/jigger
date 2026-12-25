@@ -87,7 +87,7 @@ func (f Filtre) Trouve(nom string) (debut, fin int) {
 // recherche dit à un gestionnaire quelle partie de son catalogue ce filtre regardera. Un
 // préfixe s'y trouve directement ; une expression rationnelle oblige à voir chaque nom.
 func (f Filtre) recherche(seulInstalles bool) pm.Recherche {
-	r := pm.Recherche{Installes: seulInstalles}
+	r := pm.Recherche{Installes: seulInstalles, Mot: f.brut}
 	switch {
 	case f.Vide:
 	case f.Regex:

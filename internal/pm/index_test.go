@@ -230,7 +230,7 @@ func BenchmarkCatalogue150000(b *testing.B) {
 	})
 	b.Run("nombre", func(b *testing.B) {
 		for b.Loop() {
-			r := Recherche{Seuil: 300}
+			r := Recherche{Seuil: 300, SansRenvois: true}
 			ix, _ := LireIndex("essai", r)
 			ix.Catalogue(r, installes)
 		}
@@ -279,17 +279,23 @@ func TestAuDelaDuSeuilSeulLeNombreEstRendu(t *testing.T) {
 		Installe{nom, "1.0", BadgeAUR}, Installe{nom, "1.1", BadgeAUR},
 		Installe{"FIRE-MAISON", "1.0", BadgeAUR}, // un autre nom, à la casse près
 		Installe{"", "1.0", BadgeAUR})
+	balaye := parBalayage(lignes, append(installes, Installe{"homonyme", "1.0", BadgeCask}))
+
+	// Les renvois ne comptent pas, sauf si un paquet installé porte le même nom : c'est lui
+	// que la liste montre (ADR-0014).
+	installes = append(installes, Installe{"homonyme", "1.0", BadgeCask})
+	lignes = append(lignes, LigneRenvoi("un-alias", BadgeFormula, nom), LigneRenvoi("homonyme", BadgeFormula, nom),
+		LigneGroupe("un-groupe", BadgeRepo, 58))
 	if err := StoreTrie("essai", lignes); err != nil {
 		t.Fatal(err)
 	}
-	balaye := parBalayage(lignes, installes)
 
 	for _, seulInstalles := range []bool{false, true} {
 		n := len(fiches(balaye, seulInstalles))
 		for _, c := range []struct{ seuil, nombre, noms int }{
 			{0, 0, n}, {n + 1, 0, n}, {n, 0, n}, {n - 1, n, 0}, {1, n, 0},
 		} {
-			r := Recherche{Installes: seulInstalles, Seuil: c.seuil}
+			r := Recherche{Installes: seulInstalles, SansRenvois: true, Seuil: c.seuil}
 			ix, _ := LireIndex("essai", r)
 			cat := ix.Catalogue(r, installes)
 			if cat.EnNombre != c.nombre || len(cat.Names) != c.noms {
@@ -301,7 +307,7 @@ func TestAuDelaDuSeuilSeulLeNombreEstRendu(t *testing.T) {
 
 	// Une recherche qui ne prend pas tout rend toujours ses noms.
 	for _, r := range []Recherche{{Debut: "f"}, {Contient: "f"}, {Garde: func(string) bool { return true }}} {
-		r.Seuil = 1
+		r.Seuil, r.SansRenvois = 1, true
 		ix, _ := LireIndex("essai", r)
 		if cat := ix.Catalogue(r, installes); cat.EnNombre != 0 || len(cat.Names) < 2 {
 			t.Errorf("%+v : nombre %d et %d nom(s)", r, cat.EnNombre, len(cat.Names))
