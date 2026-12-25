@@ -24,14 +24,22 @@ lives in the git history.
 - **`⏎` no longer removes another package when the one you named is not installed.** `brew
   uninstall node` removed `node-sass` when only that one was installed. The line now runs as
   typed, the popup says that "node" is not installed, and `↓` enters the list. (#211)
+- **With several versions of a Homebrew formula installed, the popup shows the one in use.**
+  It took the last one in alphabetical order: with `9.9` and `10.1` in the Cellar, it showed
+  `9.9`. It now reads the `opt/<name>` link that Homebrew keeps up to date. (#228)
 - **`jigger config` fits the width of the terminal.** At 100 columns in French, the key that
   saves and quits was cut out of the footer, `[environnement]` touched the description, and a
   long value such as `JIGGER_CACHE_DIR` hid the rest of its row. The footer now goes on to a
   second line when it has to, columns always keep a gap, and a long value ends with `…` when
   there is no room for it; while you edit it, the field scrolls inside its column. (#213)
-- **With several versions of a Homebrew formula installed, the popup shows the one in use.**
-  It took the last one in alphabetical order: with `9.9` and `10.1` in the Cellar, it showed
-  `9.9`. It now reads the `opt/<name>` link that Homebrew keeps up to date. (#228)
+- **zsh: the configuration file is read even when the binary shows up after the shell
+  started.** Since 0.22.1 the popup came back by itself after a `brew link` or a `make
+  install`, but with the default settings: `rows = 5` in the file still gave 8 rows, and
+  `JIGGER_PAGER`, `JIGGER_CACHE_DIR` or `JIGGER_THEME`, set without `export`, never reached the
+  binary. The plugin now reads the settings on the first line that uses the binary, and
+  redoes what it had set up from the defaults: keys, watched commands, language, prompt
+  block. A key the file does not want goes back to what it did before. That first line has to
+  start with a command jigger watches by default, or with one from `JIGGER_COMMANDS`. (#207)
 - **`jg outdated` lists the scoop applications by name**, in the same order on each run. The
   order used to be random, so two runs could not be compared with `diff`. (#227)
 - **Under zsh, a build installed with `brew install --HEAD` always has its popup.** Its version
