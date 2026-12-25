@@ -269,7 +269,7 @@ func TestLaVersionAfficheeEstCelleEnService(t *testing.T) {
 		"brew upgrade ":    "",
 		"brew upgrade wge": "wget 10.1",
 	} {
-		if got := lignes(completerNatif(ligne, brew.New(), false).Items); got != veut {
+		if got := lignes(completerNatif(ligne, brew.New(), mode{}).Items); got != veut {
 			t.Errorf("%q : obtenu %q, attendu %q", ligne, got, veut)
 		}
 	}
