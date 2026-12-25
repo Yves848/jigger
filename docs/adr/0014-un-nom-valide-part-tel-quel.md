@@ -61,9 +61,10 @@ exige tous les noms en argument et prend une vingtaine de secondes par liste.
   `brew install dash` y voit la formule `dash-shell`, et jigger insérait `--cask dash`. La ligne
   part désormais telle quelle, et le popup dit `→ dash-shell` : qui veut le cask écrit
   `--cask`. Le popup affiche alors encore `→ dash-shell`, à tort ; la ligne, elle, est juste.
-- **Le renvoi s'écrit à la suite du badge dans l'index** (`python<TAB>F>python@3.15`), sans
-  changer la marque de l'ADR-0013. Un jigger plus ancien, installé à côté, y lit un badge
-  inconnu et insère le bon nom.
+- **Le catalogue trié de Homebrew et de pacman change de nom** (`brew-noms-index`,
+  `pacman-noms-index`, `yay-noms-index`). Un jigger plus ancien, installé à côté, réécrit
+  toujours `brew-index`, sans alias : sous un nom commun, le nouveau l'aurait cru à jour et le
+  défaut serait revenu pour un jour. Le prix est un fichier de l'ancien qui reste, 3 Mo au plus.
 - **`warm` relit 17 Mo de JSON** pour 250 anciens noms de casks : 0,3 s, en tâche de fond, une
   fois par jour. La frappe coûte moins d'une milliseconde de plus.
 - **Restent inconnus** les noms que seuls des paquets de l'AUR fournissent, et ceux que Homebrew

@@ -27,13 +27,10 @@ func (rv Renvoi) Aucun() bool { return rv == Renvoi{} }
 // NomCourt rend le dernier segment d'un nom : « jigger » pour « yves/cocktails/jigger ».
 func NomCourt(nom string) string { return nom[strings.LastIndexByte(nom, '/')+1:] }
 
-// Dans l'index, un renvoi s'écrit à la suite du badge :
+// Dans l'index, un renvoi s'écrit à la suite du badge, où presque aucun nom n'en a :
 //
 //	python	F>python@3.15
-//	gnome	R>*60
-//
-// Et non dans un champ de plus : un jigger plus ancien, installé à côté, lit le même fichier
-// et prendrait ce champ pour un nom qualifié à insérer. Il ne voit ici qu'un badge inconnu.
+//	gnome	R>*58
 const (
 	signeRenvoi = ">"
 	signeGroupe = "*" // aucun nom de paquet ne commence ainsi

@@ -29,8 +29,9 @@ const (
 )
 
 // fichierCatalogue rend le cache fusionné d'un fournisseur. Deux fichiers distincts : le
-// catalogue de pacman ne contient QUE les dépôts, celui de yay y ajoute l'AUR.
-func fichierCatalogue(cmd string) string { return cmd + "-index" }
+// catalogue de pacman ne contient QUE les dépôts, celui de yay y ajoute l'AUR. Le nom n'est pas
+// celui d'un jigger plus ancien, qui y écrirait sans les groupes (cf. brew.ficIndex).
+func fichierCatalogue(cmd string) string { return cmd + "-noms-index" }
 
 // dossierLocal est la base des paquets installés. Chaque entrée est un répertoire nommé
 // « <nom>-<pkgver>-<pkgrel> ». JIGGER_PACMAN_LOCAL la déplace, pour les tests et le banc de

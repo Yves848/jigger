@@ -52,7 +52,7 @@ func poserRenvois(t *testing.T, installes ...string) {
 	for fichier, lignes := range map[string][]string{
 		ficGroupes: groupes,
 		ficFournis: {"sh\tbash", "vscode\tcode"},
-		"pacman-index": Fusionner([]string{"core bash 5.3-1", "extra baobab 50-1", "extra gdm 50-1", "extra code 1.120-1",
+		fichierCatalogue("pacman"): Fusionner([]string{"core bash 5.3-1", "extra baobab 50-1", "extra gdm 50-1", "extra code 1.120-1",
 			"extra shadow 4-1", "extra vscode-css-languageserver 4-1", "extra xorg-server 21-1"}, nil, groupes),
 	} {
 		if err := pm.StoreTrie(fichier, lignes); err != nil {

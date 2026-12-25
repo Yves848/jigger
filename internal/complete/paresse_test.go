@@ -113,9 +113,9 @@ func TestUnCatalogueNonChargeEstQuandMemeSurveille(t *testing.T) {
 		fichiers []string // les listes, puis le catalogue trié qui en est tiré
 		renvois  []string // refaits avec les listes : leur absence compte, pas leur âge
 	}{
-		{"brew", brew.New(), "brew ", []string{"formulae", "casks", "brew-index"}, []string{"brew-aliases"}},
-		{"yay", pacman.New("yay"), "yay ", []string{"pacman-sync", "aur-names", "yay-index"}, []string{"pacman-groupes", "pacman-fournis"}},
-		{"pacman", pacman.New("pacman"), "pacman ", []string{"pacman-sync", "pacman-index"}, []string{"pacman-groupes", "pacman-fournis"}},
+		{"brew", brew.New(), "brew ", []string{"formulae", "casks", "brew-noms-index"}, []string{"brew-aliases"}},
+		{"yay", pacman.New("yay"), "yay ", []string{"pacman-sync", "aur-names", "yay-noms-index"}, []string{"pacman-groupes", "pacman-fournis"}},
+		{"pacman", pacman.New("pacman"), "pacman ", []string{"pacman-sync", "pacman-noms-index"}, []string{"pacman-groupes", "pacman-fournis"}},
 		{"winget", winget.New(), "winget ", []string{"winget-installed", "winget-index"}, nil},
 		{"plugin", plug, "plug ", []string{"plugin-plug-catalog", "plugin-plug-installed", "plugin-plug-index"}, nil},
 	} {

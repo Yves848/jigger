@@ -161,3 +161,23 @@ func TestLesRenvoisAttendentUnMot(t *testing.T) {
 		}
 	}
 }
+
+// Un jigger d'avant, installé à côté, réécrit son catalogue trié sans les alias. Le nôtre doit
+// l'ignorer : lu comme à jour, il ramènerait le défaut pour un jour entier, sans un mot.
+func TestUnJiggerDAvantNEffacePasLesRenvois(t *testing.T) {
+	poserCatalogues(t)
+	for nom, lignes := range map[string][]string{
+		"brew-index":   {"python-argcomplete\tF", "python@3.15\tF"},
+		"pacman-index": {"baobab\tR", "gnome-2048\tR", "gnome-calculator\tR"},
+	} {
+		if err := pm.StoreTrie(nom, lignes); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, ligne := range []string{"brew install python", "pacman -S gnome"} {
+		sortie := capturerStdout(t, func() { runRender([]string{"--line", ligne, "--color", "never"}) })
+		if meta, _, _ := strings.Cut(sortie, "\n"); !strings.HasSuffix(meta, "\tleft="+ligne) {
+			t.Errorf("%q : %q", ligne, meta)
+		}
+	}
+}

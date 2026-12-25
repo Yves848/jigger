@@ -145,7 +145,10 @@ func warmInstalled() {
 // ficIndex est le catalogue trié : formulae et casks réunis, une fois, par `warm`
 // (ADR-0013). Les deux listes brutes restent en cache : elles disent de quand date ce que
 // brew a répondu, et servent tant que l'index n'est pas là.
-const ficIndex = "brew-index"
+//
+// Il s'appelait brew-index. Un jigger plus ancien, installé à côté, écrit encore celui-là, sans
+// les alias : le partager les effacerait en silence (ADR-0014).
+const ficIndex = "brew-noms-index"
 
 // veiller demande un réchauffement si le catalogue est périmé. La durée est celle que Warm
 // applique : avec deux durées différentes, un `brew_ttl` long faisait demander, une fois par
