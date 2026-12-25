@@ -100,6 +100,86 @@ tar -czf "$ARCHIVE" -C "$SITE_DIR" \
   index.html parcours.html utiliser.html ssh.html 404.html \
   robots.txt sitemap.xml styles.css app.js jigger-icon.svg og.png media assets .well-known
 
+# --- La route HTTPS, sur le proxy -------------------------------------------
+# Elle passe AVANT les fichiers du site, à dessein : si le proxy refuse, la mise en ligne
+# s'arrête sans avoir rien modifié, ni chez lui ni sur le serveur web.
+#
+# Le Caddyfile est partagé avec d'autres sites, et le proxy a ses règles
+# (/etc/caddy/POLITIQUE-SAUVEGARDES.md) :
+#   — la sauvegarde passe par caddy-backup ; une copie laissée dans /etc/caddy lui fait
+#     refuser les mises en ligne de tous les autres sites (#231) ;
+#   — aucun extrait de configuration dans le répertoire temporaire commun : le travail se
+#     fait dans un dossier 0700 de /dev/shm, effacé au shred ;
+#   — la nouvelle configuration est validée sur sa copie de travail, jamais en place.
+echo "Route HTTPS sur ${PROXY_HOST}…"
+# Le gabarit ne porte pas l'adresse du serveur web ; elle est posée ici, à
+# partir de la configuration locale. Ses commentaires sont retirés : le fragment
+# rendu est concaténé au Caddyfile du proxy, qui n'a pas à les recevoir.
+sed -e '/^#/d' -e "s|@@WEB_ORIGIN@@|${WEB_ORIGIN}|" \
+  "$SCRIPT_DIR/deploy/caddy-jigger.conf.tmpl" > "$WORK_DIR/caddy-jigger.conf"
+if grep -q '@@' "$WORK_DIR/caddy-jigger.conf"; then
+  echo "gabarit Caddy incomplet : un marqueur @@…@@ subsiste" >&2
+  exit 1
+fi
+scp "${SSH_OPTIONS[@]}" \
+  "$WORK_DIR/caddy-jigger.conf" \
+  "${PROXY_HOST}:/root/caddy-jigger.conf"
+
+ssh "${SSH_OPTIONS[@]}" "${PROXY_HOST}" bash -s -- "${DOMAIN}" <<'REMOTE_PROXY'
+set -euo pipefail
+domain="$1"
+caddyfile=/etc/caddy/Caddyfile
+fragment=/root/caddy-jigger.conf
+travail="$(mktemp -d /dev/shm/jigger.XXXXXX)"
+nettoyer() {
+    find "$travail" -type f -exec shred -u {} + 2>/dev/null || true
+    rm -rf "$travail" "$fragment"
+}
+trap nettoyer EXIT
+
+# caddy-backup refuse (code 1) tant qu'une copie traîne dans /etc/caddy : on s'arrête
+# alors plutôt que de passer outre.
+if ! sortie="$(caddy-backup jigger 2>&1)"; then
+    printf '%s\n' "$sortie" >&2
+    echo "caddy-backup refuse : rien n'est modifié." >&2
+    exit 1
+fi
+sauvegarde="$(printf '%s\n' "$sortie" | sed -n 's/^copie: //p')"
+if [ ! -s "$sauvegarde" ]; then
+    printf '%s\n' "$sortie" >&2
+    echo "caddy-backup n'a pas dit où est sa copie : rien n'est modifié." >&2
+    exit 1
+fi
+
+neuf="$travail/Caddyfile"
+cat "$caddyfile" > "$neuf"
+if ! grep -Fq "$domain {" "$neuf"; then
+    printf '\n' >> "$neuf"
+    cat "$fragment" >> "$neuf"
+fi
+
+if ! caddy validate --config "$neuf" --adapter caddyfile > "$travail/validation.txt" 2>&1; then
+    cat "$travail/validation.txt" >&2
+    echo "Configuration Caddy invalide : rien n'est modifié." >&2
+    exit 1
+fi
+
+if cmp -s "$neuf" "$caddyfile"; then
+    echo "La route de $domain est déjà en place."
+    exit 0
+fi
+
+# Réécrit en place : le Caddyfile garde son propriétaire et son mode (0640 root:caddy),
+# qu'un `mv` remplacerait par ceux de la copie de travail.
+cat "$neuf" > "$caddyfile"
+if ! systemctl reload caddy; then
+    cat "$sauvegarde" > "$caddyfile"
+    systemctl reload caddy || true
+    echo "Échec du rechargement de Caddy : Caddyfile restauré depuis $sauvegarde" >&2
+    exit 1
+fi
+REMOTE_PROXY
+
 echo "Publication des fichiers sur ${WEB_HOST}…"
 scp "${SSH_OPTIONS[@]}" \
   "$ARCHIVE" \
@@ -196,47 +276,6 @@ rm -f /tmp/jigger-site.tar.gz /tmp/nginx-jigger.conf \
       /tmp/jigger-stats.sh /tmp/jigger-stats.service /tmp/jigger-stats.timer \
       /tmp/jigger-etat.py /tmp/jigger-etat.service /tmp/jigger-etat.timer
 REMOTE_WEB
-
-echo "Ajout de la route HTTPS sur ${PROXY_HOST}…"
-# Le gabarit ne porte pas l'adresse du serveur web ; elle est posée ici, à
-# partir de la configuration locale. Ses commentaires sont retirés : le fragment
-# rendu est concaténé au Caddyfile du proxy, qui n'a pas à les recevoir.
-sed -e '/^#/d' -e "s|@@WEB_ORIGIN@@|${WEB_ORIGIN}|" \
-  "$SCRIPT_DIR/deploy/caddy-jigger.conf.tmpl" > "$WORK_DIR/caddy-jigger.conf"
-if grep -q '@@' "$WORK_DIR/caddy-jigger.conf"; then
-  echo "gabarit Caddy incomplet : un marqueur @@…@@ subsiste" >&2
-  exit 1
-fi
-scp "${SSH_OPTIONS[@]}" \
-  "$WORK_DIR/caddy-jigger.conf" \
-  "${PROXY_HOST}:/tmp/"
-
-ssh "${SSH_OPTIONS[@]}" "${PROXY_HOST}" bash -s -- "${DOMAIN}" <<'REMOTE_PROXY'
-set -euo pipefail
-domain="$1"
-caddyfile=/etc/caddy/Caddyfile
-backup="${caddyfile}.before-jigger.$(date -u +%Y%m%d%H%M%S)"
-cp -a "$caddyfile" "$backup"
-
-if ! grep -Fq "$domain {" "$caddyfile"; then
-    printf '\n' >> "$caddyfile"
-    cat /tmp/caddy-jigger.conf >> "$caddyfile"
-fi
-
-if ! caddy validate --config "$caddyfile"; then
-    cp -a "$backup" "$caddyfile"
-    echo "Configuration Caddy invalide : restauration de $backup" >&2
-    exit 1
-fi
-
-if ! systemctl reload caddy; then
-    cp -a "$backup" "$caddyfile"
-    systemctl reload caddy
-    echo "Échec du rechargement de Caddy : restauration de $backup" >&2
-    exit 1
-fi
-rm -f /tmp/caddy-jigger.conf
-REMOTE_PROXY
 
 echo "Vérification de https://${DOMAIN}/…"
 curl --fail --silent --show-error --location \
