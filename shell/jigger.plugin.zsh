@@ -239,7 +239,10 @@ _jigger_utilisable() {
   fi
 
   local v=${${(z)"$(command "$JIGGER_BIN" --version 2>/dev/null)"}[2]}
-  if [[ -n $v ]] && ! is-at-least $JIGGER_VERSION_REQUISE $v; then
+  # Seul un numéro se compare. `brew install --HEAD` annonce « HEAD-<commit> », dont
+  # is-at-least comparait les chiffres : le popup marchait ou non selon le commit (#229).
+  # Une version qui n'est pas un nombre est une compilation de développement : acceptée.
+  if [[ $v == [0-9]* ]] && ! is-at-least $JIGGER_VERSION_REQUISE $v; then
     if [[ $_jigger_lang == fr ]]; then
       _jigger_plainte "jigger : le binaire $(command -v "$JIGGER_BIN") est en $v, or ce greffon en demande $JIGGER_VERSION_REQUISE. Recompile-le (« make install »), désigne-en un autre par JIGGER_BIN, ou remplace celui du PATH."
     else

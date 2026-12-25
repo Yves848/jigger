@@ -1003,6 +1003,24 @@ arrive() { path=( $root \$path ) }"
   done
   rm -f $tard_rc $conf
 
+  print -r -- "→ une version qui n'est pas un nombre est une compilation de developpement (#229)"
+  # `brew install --HEAD` donne « HEAD-<commit> ». is-at-least en comparait les chiffres : le
+  # verdict dependait du commit. 9c0b8ec et 0bfc42b etaient refuses, ba2a5ce passait. Les
+  # numeros, eux, doivent rester compares : 0.10.0 garde le refus, « (dev …) » compris.
+  local faux=${TMPDIR:-/tmp}/jigger-zpty-version.$$
+  local annonce attendu
+  for annonce attendu in \
+      'HEAD-9c0b8ec' 0  'HEAD-0bfc42b' 0  'HEAD-ba2a5ce' 0 \
+      '0.11.0' 0  '0.10.0' 1  '0.10.0 (dev 9c0b8ec)' 1; do
+    print -rl -- '#!/bin/sh' "[ \"\$1\" = --version ] && echo 'jigger $annonce'" 'exit 0' > $faux
+    chmod +x $faux
+    arme=$(env -i HOME=$HOME PATH=/usr/bin:/bin JIGGER_BIN=$faux zsh -f -c \
+           "source $root/shell/jigger.plugin.zsh
+            _jigger_utilisable 2>/dev/null; print \"rc=\$?\"" 2>/dev/null)
+    check "« jigger $annonce » : $( (( attendu )) && print refuse || print accepte )" "$arme" "rc=$attendu"
+  done
+  rm -f $faux
+
   print -r -- "→ le greffon se charge et sert sous « setopt nounset » (#205)"
   # Sous nounset, lire une variable absente est une erreur : au chargement, elle interrompt
   # le `source` et le greffon n'est pas installé du tout ; à la frappe, elle s'écrit
