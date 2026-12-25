@@ -86,6 +86,7 @@ cp "$SCRIPT_DIR/styles.css" "$SCRIPT_DIR/app.js" \
    "$SCRIPT_DIR/jigger-icon.svg" "$SCRIPT_DIR/og.png" \
    "$SCRIPT_DIR/robots.txt" "$SCRIPT_DIR/sitemap.xml" "$SITE_DIR/"
 cp -R "$SCRIPT_DIR/media" "$SITE_DIR/media"
+cp -R "$SCRIPT_DIR/assets" "$SITE_DIR/assets"
 
 # .well-known : le répertoire prouve à Bluesky que le domaine nous appartient, en
 # servant le DID du compte en texte brut. Recopié à part parce que les `cp` ci-dessus
@@ -97,7 +98,7 @@ cp -R "$SCRIPT_DIR/.well-known/." "$SITE_DIR/.well-known/"
 # og.html est le gabarit qui a produit og.png : il n'a rien à faire en ligne.
 tar -czf "$ARCHIVE" -C "$SITE_DIR" \
   index.html parcours.html utiliser.html ssh.html 404.html \
-  robots.txt sitemap.xml styles.css app.js jigger-icon.svg og.png media .well-known
+  robots.txt sitemap.xml styles.css app.js jigger-icon.svg og.png media assets .well-known
 
 echo "Publication des fichiers sur ${WEB_HOST}…"
 scp "${SSH_OPTIONS[@]}" \

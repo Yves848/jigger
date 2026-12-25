@@ -1,0 +1,70 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "website/404.html",
+          "website/index.html",
+          "website/og.html",
+          "website/parcours.html",
+          "website/ssh.html",
+          "website/styles.css",
+          "website/utiliser.html"
+        ],
+        "createdAt": "2026-12-24T22:02:15.027Z",
+        "reason": "Revue visuelle : la seconde ligne du titre de RelyoHub est en dégradé bleu-lilas. La règle commune ne s’applique qu’à l’accueil et à son aperçu."
+      },
+      {
+        "rule": "radial-halo",
+        "value": "*",
+        "files": [
+          "website/404.html",
+          "website/index.html",
+          "website/og.html",
+          "website/parcours.html",
+          "website/ssh.html",
+          "website/utiliser.html"
+        ],
+        "createdAt": "2026-12-24T22:02:15.039Z",
+        "reason": "Revue visuelle : le fond bleu nuit des guides est celui de RelyoHub. La feuille partagée est aussi lue sur les pages sans ce fond."
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "website/index.html"
+        ],
+        "createdAt": "2026-12-24T22:02:15.051Z",
+        "reason": "Vérification du DOM : le panneau de réglages de transparence est un menu temporaire dans la fenêtre de démonstration."
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "website/og.html"
+        ],
+        "createdAt": "2026-12-24T22:02:56.863Z",
+        "reason": "Mesure Chromium à 1 200 × 630 : le détecteur suppose un fond blanc derrière le logo. Sur le paysage réel, le rapport minimal est de 12,97 pour le logo et de 5,01 pour le terminal."
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "files": [
+          "website/404.html",
+          "website/index.html",
+          "website/og.html",
+          "website/parcours.html",
+          "website/ssh.html",
+          "website/styles.css",
+          "website/utiliser.html"
+        ],
+        "createdAt": "2026-12-24T22:02:56.889Z",
+        "reason": "Revue visuelle : Inter est la police de la référence RelyoHub demandée, servie localement."
+      }
+    ]
+  }
+}

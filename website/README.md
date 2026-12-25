@@ -1,9 +1,21 @@
 # Le site de jigger
 
-Un site statique, bilingue, sans build : quatre pages servies telles quelles, avec quatre
-schémas SVG écrits à la main, vingt-huit médias — quatorze enregistrements et leurs
-affiches, macOS, Omarchy et Windows — et un vérificateur à huit contrôles.
-La conception est dans [`docs/specs/2026-09-03-site-jigger-refonte-design.md`](../docs/specs/2026-09-03-site-jigger-refonte-design.md).
+Le site statique bilingue comprend quatre pages et une page d’erreur. Le [cadrage](../docs/website/PRODUCT.md)
+et la [présentation](../docs/website/DESIGN.md) décrivent la refonte inspirée de RelyoHub.
+La police Inter, sa licence, le paysage partagé avec RelyoHub et les icônes SVG
+sont servis depuis `assets/`. Aucune construction préalable ni requête vers RelyoHub.
+
+## Essayer la démo
+
+Sur l’accueil, « Essayer la démo » lance trois étapes. Tapez une partie d’un nom,
+parcourez les propositions avec les flèches et insérez le choix avec Tab ou un clic.
+La liste est un exemple local. La page n’appelle aucun shell et ne lit aucune configuration.
+Les vidéos sous la démo sont de véritables enregistrements, réalisés à différentes versions du logiciel.
+
+L’en-tête et les sélecteurs des pages partagent le même système. Pour le changer
+à l’ouverture, utilisez `?os=macos`, `?os=windows` ou `?os=omarchy`. Le sélecteur
+de langue et le choix de système sont mémorisés dans le navigateur. Les guides
+gardent leurs ancres et proposent un bouton de copie par commande.
 
 ## Prévisualiser
 
@@ -25,10 +37,9 @@ Les quatre pages — `index.html`, `parcours.html`, `utiliser.html`, `ssh.html` 
 ./verifier.sh --reseau   # en plus : les liens externes répondent
 ```
 
-Le déploiement lance `verifier.sh` de lui-même et s'arrête au premier échec. Huit
-contrôles :
+Le déploiement lance `verifier.sh` de lui-même et s'arrête au premier échec. Il effectue dix contrôles.
 
-1. **Parité des langues** — chaque `data-i18n` des quatre pages a une entrée dans le
+1. **Parité des langues** — chaque `data-i18n` des cinq pages a une entrée dans le
    dictionnaire `FR` de `app.js`, et chaque entrée du dictionnaire est employée quelque
    part. Attrape une clé posée dans le HTML et jamais traduite, et une traduction
    devenue orpheline après suppression d'un bloc.
@@ -62,6 +73,10 @@ contrôles :
    JavaScript les trois systèmes s'affichent : un bloc macOS sans son pendant Omarchy
    n'est pas une section masquée, c'est un trou — même quand un système n'a pas encore
    de capture, il a un bloc « demo-absent » qui le dit.
+9. **Adresses publiées** — le contrôle des noms de domaine couvre les pages, le script
+   et les guides d’installation. Le script énumère les exceptions des commandes officielles.
+10. **Interface** — présence des ressources locales et vérification des cibles ARIA
+    et des icônes des pages.
 
 ## Traduire
 
@@ -159,11 +174,11 @@ sorties**, pas des maquettes. Chaque bloc porte en commentaire HTML la commande 
 produite ; à rejouer quand l'affichage de jigger change :
 
 ```sh
-jigger render --line "jg " --cols 60
+jigger render --line "jg " --cols 60 --rows 4 --color never
 STARSHIP_CONFIG=shell/starship/brew.toml starship prompt
 ```
 
-Le résultat se recolle tel quel dans le bloc, et le commentaire reste au-dessus. Les
+Utilisez le catalogue de test de `tests/render-golden.sh` pour reproduire les exemples. Gardez le cadre sans la ligne de métadonnées ni les séquences ANSI, avec la commande en commentaire. Les
 enregistrements vidéo, eux, ne se rejouent pas ici : ils viennent de `docs/media/out/`
 (voir la section précédente).
 

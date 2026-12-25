@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title data-i18n="title.home">jigger — one syntax for Homebrew, winget, scoop and pacman</title>
   <meta name="description" content="A live package picker in your shell, and one syntax across Homebrew, winget, scoop and pacman. A small Go binary wired into zsh and PowerShell.">
-  <meta name="theme-color" content="#1e1e2e">
+  <meta name="theme-color" content="#030612">
   <meta property="og:type" content="website">
   <meta property="og:title" content="jigger — one syntax for Homebrew, winget, scoop and pacman">
   <meta property="og:description" content="A live package picker in your shell, and one syntax across Homebrew, winget, scoop and pacman. A small Go binary wired into zsh and PowerShell.">
@@ -23,95 +23,285 @@
        Le profil doit être désigné EXACTEMENT, redirections comprises. -->
   <link rel="me" href="https://mastodon.social/@jigger">
   <link rel="icon" href="/jigger-icon.svg">
+  <link rel="preload" href="/assets/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
 </head>
-<body>
+<body class="home">
+  <a class="skip" href="#top" data-i18n="nav.skip">Skip to content</a>
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="/">jigger</a>
-      <nav aria-label="Main navigation">
-        <a href="/" class="on" data-i18n="nav.home">Home</a>
-        <a href="/parcours.html" data-i18n="nav.tour">Guided tour</a>
-        <a href="/utiliser.html" data-i18n="nav.use">Use it</a>
-        <a href="/ssh.html" data-i18n="nav.ssh">SSH</a>
-      </nav>
-      <div class="os-toggle" role="group" aria-label="Operating system">
-        <button type="button" data-os="macos" aria-pressed="true">macOS</button>
-        <button type="button" data-os="windows" aria-pressed="false">Windows</button>
-        <button type="button" data-os="omarchy" aria-pressed="false">Omarchy</button>
+      <a class="brand" href="/"><img src="/jigger-icon.svg" width="38" height="38" alt="">jigger</a>
+      <button id="burger" aria-controls="menu" aria-expanded="false" aria-label="Menu" hidden><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#menu"></use></svg><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#close"></use></svg></button>
+      <div id="menu">
+        <nav aria-label="Navigation">
+          <a href="/" class="on" data-i18n="nav.home">Overview</a>
+          <a href="/#popup" data-i18n="nav.features">Features</a>
+          <a href="/parcours.html" data-i18n="nav.tour">Guided tour</a>
+          <a href="/utiliser.html" data-i18n="nav.use">Guide</a>
+          <a href="/ssh.html" data-i18n="nav.ssh">SSH</a>
+        </nav>
+        <div class="preferences">
+          <label class="platform">
+            <span class="sr" data-i18n="nav.os">Operating system</span>
+            <select id="platform">
+              <option value="macos">macOS</option>
+              <option value="windows">Windows</option>
+              <option value="omarchy">Omarchy</option>
+            </select><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#arrow"></use></svg>
+          </label>
+          <div class="lang-toggle" role="group" aria-labelledby="language">
+            <span class="sr" id="language" data-i18n="nav.language">Language</span>
+            <button type="button" data-lang="en" aria-pressed="true" lang="en" aria-label="English">EN</button>
+            <button type="button" data-lang="fr" aria-pressed="false" lang="fr" aria-label="Français">FR</button>
+          </div>
+        </div>
       </div>
-      <div class="lang-toggle" role="group" aria-label="Language">
-        <button type="button" data-lang="en" aria-pressed="true">EN</button>
-        <button type="button" data-lang="fr" aria-pressed="false">FR</button>
-      </div>
+      <a class="btn primary download" href="/utiliser.html#telecharger"><span data-i18n="hero.download">Download</span><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#download"></use></svg></a>
     </div>
   </header>
 
   <main id="top">
     <section class="hero">
+      <h1 data-i18n="hero.h1">All your packages.<br><em>One syntax.</em></h1>
+      <p class="lede" data-i18n="hero.lede">Type a command in zsh or PowerShell. <br>jigger suggests packages as you type.</p>
+      <div class="hero-actions">
+        <button id="try" class="btn" hidden><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#cursor"></use></svg> <span data-i18n="hero.try">Try the demo</span></button>
+        <a class="play" href="#video"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#play"></use></svg> <span data-i18n="hero.see">Watch the video</span></a>
+      </div>
+
+      <div id="demo" hidden>
+        <div class="window">
+          <div class="titlebar">
+            <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+            <strong>jigger 0.23.0</strong><span id="shell"></span>
+            <button id="glass" aria-controls="settings" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#settings"></use></svg><span class="sr" data-i18n="demo.glass">Window settings</span></button>
+            <button id="expand" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#expand"></use></svg><span class="sr" data-i18n="demo.expand">Enlarge the demo</span></button>
+          </div>
+          <div id="settings" hidden>
+            <label><span data-i18n="demo.opacity">Transparency</span><input type="range" id="tint" min="5" max="60" step="5" value="35"></label>
+            <label><span data-i18n="demo.blur">Background blur</span><input type="range" id="blur" min="0" max="40" value="18"></label>
+            <button id="defaults" data-i18n="demo.defaults">Restore defaults</button>
+          </div>
+          <div class="prompt">
+            <svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#terminal"></use></svg><span id="prefix"></span>
+            <input id="query" type="text" role="combobox" aria-expanded="true" aria-controls="matches" aria-autocomplete="list" aria-labelledby="query-label" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <span class="sr" id="query-label" data-i18n="demo.query">Filter suggestions</span>
+            <button id="reset"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#reset"></use></svg><span class="sr" data-i18n="demo.reset">Reset the example</span></button>
+          </div>
+          <div class="modes">
+            <button data-mode="jg" aria-pressed="true">jg</button>
+            <button data-mode="native" aria-pressed="false"></button>
+            <button data-mode="ssh" aria-pressed="false">SSH</button>
+            <span id="count" role="status"></span>
+          </div>
+          <div id="matches" role="listbox" aria-labelledby="query-label"></div>
+          <p id="empty" hidden data-i18n="demo.empty">No matches. Try a shorter name.</p>
+          <div class="shortcuts">
+            <kbd>↑</kbd><kbd>↓</kbd><span data-i18n="demo.browse">Browse</span>
+            <button id="insert"><span data-i18n="demo.insert">Insert</span> <kbd>Tab</kbd></button>
+          </div>
+        </div>
+        <div class="steps" hidden>
+          <p role="status" id="hint"></p>
+          <button id="prev"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#prev"></use></svg><span class="sr" data-i18n="demo.prev">Previous step</span></button>
+          <button id="next"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#next"></use></svg><span class="sr" data-i18n="demo.next">Next step</span></button>
+          <button id="finish"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#close"></use></svg><span class="sr" data-i18n="demo.finish">End the tour</span></button>
+        </div>
+      </div>
+      <p class="demo-note" hidden><span data-i18n="demo.note">Sample data. No commands are run.</span>
+        <a href="/parcours.html" data-i18n="demo.more">Follow the guided tour</a>
+      </p>
+    </section>
+
+    <section id="video">
       <div class="wrap">
-        <span class="eyebrow" data-i18n="hero.eyebrow">macOS · Windows · Linux</span>
-        <h1 data-i18n="hero.h1">Your package manager,<br><em>as you type.</em></h1>
-        <p class="lede" data-i18n="hero.lede">
-          A frame appears under your prompt and follows every keystroke. And one syntax
-          for Homebrew, winget, scoop and pacman, instead of one each.
-        </p>
-
-        <!-- L'enregistrement remplace le cadre qui était dessiné à la main ici :
-             la même ligne, mais telle qu'elle se passe. Un bloc par système, au
-             motif des deux autres pages — le visiteur voit le sien. Omarchy n'a
-             pas encore d'enregistrement : il le dit, plutôt que de laisser un trou. -->
-        <div data-os-block="macos">
-          <h3 class="os-block-title">macOS</h3>
-          <figure class="demo">
-            <div class="demo-frame">
-              <video muted loop playsinline preload="none"
-                     poster="/media/macos-01-gestionnaire-natif.png"
-                     data-src="/media/macos-01-gestionnaire-natif.mp4"
-                     aria-labelledby="home-mac01"></video>
-            </div>
-            <figcaption id="home-mac01" data-i18n="home.demo.mac01">brew install fire — the frame appears on its own and narrows with every letter. Captured on macOS.</figcaption>
-          </figure>
+        <h2 data-i18n="video.h2">See jigger in action</h2>
+        <div class="os-toggle" role="group" aria-label="Plateforme / Platform">
+          <button data-os="macos">macOS</button>
+          <button data-os="windows">Windows</button>
+          <button data-os="omarchy">Omarchy</button>
         </div>
-
-        <div data-os-block="windows">
-          <h3 class="os-block-title">Windows</h3>
-          <figure class="demo">
-            <div class="demo-frame">
-              <video muted loop playsinline preload="none"
-                     poster="/media/windows-01-gestionnaire-natif.png"
-                     data-src="/media/windows-01-gestionnaire-natif.mp4"
-                     aria-labelledby="home-win01"></video>
+        <div class="gallery">
+          <div class="scenes" hidden>
+            <div>
+              <h3><button data-clip="1" aria-controls="clip-1" data-i18n="video.name1">Native commands</button></h3>
+              <p data-i18n="video.about1">Keep typing brew, winget or yay. The list narrows with each letter.</p>
             </div>
-            <figcaption id="home-win01" data-i18n="home.demo.win01">winget install fire — the same frame and the same keys, another catalogue. Captured on Windows.</figcaption>
-          </figure>
-        </div>
-
-        <div data-os-block="omarchy">
-          <h3 class="os-block-title">Omarchy</h3>
-          <figure class="demo">
-            <div class="demo-frame">
-              <video muted loop playsinline preload="none"
-                     poster="/media/omarchy-01-gestionnaire-natif.png"
-                     data-src="/media/omarchy-01-gestionnaire-natif.mp4"
-                     aria-labelledby="home-oma01"></video>
+            <div>
+              <h3><button data-clip="2" aria-controls="clip-2" data-i18n="video.name2">One command with jg</button></h3>
+              <p data-i18n="video.about2">Use jg install and let jigger find the package manager.</p>
             </div>
-            <figcaption id="home-oma01" data-i18n="home.demo.omarchy">yay -S visual-studio — one frame for two catalogues: <span class="mono">◆</span> a repository package, <span class="mono">▣</span> an AUR one, <span class="mono">●</span> what is already installed. Captured on Omarchy.</figcaption>
-          </figure>
-        </div>
-
-        <div class="hero-actions">
-          <a class="btn primary" href="/utiliser.html#telecharger" data-i18n="hero.download">Download <span class="arw">→</span></a>
-          <a class="btn ghost" href="/utiliser.html#utiliser" data-i18n="hero.see">See it work <span class="arw">→</span></a>
+            <div>
+              <h3><button data-clip="3" aria-controls="clip-3" data-i18n="video.name3">SSH hosts</button></h3>
+              <p data-i18n="video.about3">Type ssh and a space to see your saved hosts.</p>
+            </div>
+            <div>
+              <h3><button data-clip="4" aria-controls="clip-4" data-i18n="video.name4">Regular expressions</button></h3>
+              <p data-i18n="video.about4">Press Ctrl+R to filter with a pattern anywhere in the name.</p>
+            </div>
+          </div>
+          <div class="films">
+            <div id="clip-1">
+              <div data-os-block="macos">
+                <h3 class="os-block-title">macOS</h3>
+                <figure class="demo">
+                  <div class="demo-frame">
+                    <video muted loop playsinline preload="none"
+                           poster="/media/macos-01-gestionnaire-natif.png"
+                           data-src="/media/macos-01-gestionnaire-natif.mp4"
+                           aria-labelledby="home-mac01"></video>
+                  </div>
+                  <figcaption id="home-mac01" data-i18n="home.demo.mac01">brew install fire — the frame appears on its own and narrows with every letter. Captured on macOS.</figcaption>
+                </figure>
+              </div>
+              <div data-os-block="windows">
+                <h3 class="os-block-title">Windows</h3>
+                <figure class="demo">
+                  <div class="demo-frame">
+                    <video muted loop playsinline preload="none"
+                           poster="/media/windows-01-gestionnaire-natif.png"
+                           data-src="/media/windows-01-gestionnaire-natif.mp4"
+                           aria-labelledby="home-win01"></video>
+                  </div>
+                  <figcaption id="home-win01" data-i18n="home.demo.win01">winget install fire — the same frame and the same keys, another catalogue. Captured on Windows.</figcaption>
+                </figure>
+              </div>
+              <div data-os-block="omarchy">
+                <h3 class="os-block-title">Omarchy</h3>
+                <figure class="demo">
+                  <div class="demo-frame">
+                    <video muted loop playsinline preload="none"
+                           poster="/media/omarchy-01-gestionnaire-natif.png"
+                           data-src="/media/omarchy-01-gestionnaire-natif.mp4"
+                           aria-labelledby="home-oma01"></video>
+                  </div>
+                  <figcaption id="home-oma01" data-i18n="home.demo.omarchy">yay -S visual-studio — one frame for two catalogues: <span class="mono">◆</span> a repository package, <span class="mono">▣</span> an AUR one, <span class="mono">●</span> what is already installed. Captured on Omarchy.</figcaption>
+                </figure>
+              </div>
+            </div>
+            <div id="clip-2">
+              <div data-os-block="macos">
+                <h3 class="os-block-title">macOS</h3>
+                <figure class="demo">
+                  <div class="demo-frame">
+                    <video muted loop playsinline preload="none"
+                           poster="/media/macos-02-jg.png"
+                           data-src="/media/macos-02-jg.mp4"
+                           aria-labelledby="tour-mac02"></video>
+                  </div>
+                  <figcaption id="tour-mac02" data-i18n="tour.demo.mac02">jg install fd — the facade answers for the manager that knows the package. Captured on macOS.</figcaption>
+                </figure>
+              </div>
+              <div data-os-block="windows">
+                <h3 class="os-block-title">Windows</h3>
+                <figure class="demo">
+                  <div class="demo-frame">
+                    <video muted loop playsinline preload="none"
+                           poster="/media/windows-02-jg.png"
+                           data-src="/media/windows-02-jg.mp4"
+                           aria-labelledby="tour-win02"></video>
+                  </div>
+                  <figcaption id="tour-win02" data-i18n="tour.demo.win02">jg install node — with two managers side by side, the right-hand column names which one answers for each candidate. Captured on Windows.</figcaption>
+                </figure>
+              </div>
+              <div data-os-block="omarchy">
+                <h3 class="os-block-title">Omarchy</h3>
+                <figure class="demo">
+                  <div class="demo-frame">
+                    <video muted loop playsinline preload="none"
+                           poster="/media/omarchy-02-jg.png"
+                           data-src="/media/omarchy-02-jg.mp4"
+                           aria-labelledby="tour-oma02"></video>
+                  </div>
+                  <figcaption id="tour-oma02" data-i18n="tour.demo.omarchy02">jg install fd, with a detail that belongs to Arch: pacman and yay are two doors onto the same database, so the facade lists your packages <strong>once</strong>, never twice. Captured on Omarchy.</figcaption>
+                </figure>
+              </div>
+            </div>
+            <div id="clip-3">
+              <div data-os-block="macos">
+                <h3 class="os-block-title">macOS</h3>
+                <figure class="demo">
+                  <div class="demo-frame">
+                    <video muted loop playsinline preload="none"
+                           poster="/media/macos-03-ssh.png"
+                           data-src="/media/macos-03-ssh.mp4"
+                           aria-labelledby="tour-mac03"></video>
+                  </div>
+                  <figcaption id="tour-mac03" data-i18n="tour.demo.mac03">ssh and a space: the servers of your ~/.ssh/config, each with its address alongside. Captured on macOS.</figcaption>
+                </figure>
+              </div>
+              <div data-os-block="windows">
+                <h3 class="os-block-title">Windows</h3>
+                <figure class="demo">
+                  <div class="demo-frame">
+                    <video muted loop playsinline preload="none"
+                           poster="/media/windows-03-ssh.png"
+                           data-src="/media/windows-03-ssh.mp4"
+                           aria-labelledby="tour-win03"></video>
+                  </div>
+                  <figcaption id="tour-win03" data-i18n="tour.demo.win03">The same list and the same ~/.ssh/config, under PowerShell — atelier included, which comes from an Include. Captured on Windows.</figcaption>
+                </figure>
+              </div>
+              <div data-os-block="omarchy">
+                <h3 class="os-block-title">Omarchy</h3>
+                <figure class="demo">
+                  <div class="demo-frame">
+                    <video muted loop playsinline preload="none"
+                           poster="/media/omarchy-03-ssh.png"
+                           data-src="/media/omarchy-03-ssh.mp4"
+                           aria-labelledby="tour-oma03"></video>
+                  </div>
+                  <figcaption id="tour-oma03" data-i18n="tour.demo.omarchy03">The very same list, on Arch — the picker reads <span class="mono">~/.ssh/config</span> and nothing else, so nothing about it is platform-specific. Captured on Omarchy.</figcaption>
+                </figure>
+              </div>
+            </div>
+            <div id="clip-4">
+              <div data-os-block="macos">
+                <h3 class="os-block-title">macOS</h3>
+                <figure class="demo">
+                  <div class="demo-frame">
+                    <video muted loop playsinline preload="none"
+                           poster="/media/macos-04-regex.png"
+                           data-src="/media/macos-04-regex.mp4"
+                           aria-labelledby="tour-mac04"></video>
+                  </div>
+                  <figcaption id="tour-mac04" data-i18n="tour.demo.mac04">fire by prefix, then ^R — arrayfire joins the list, because the pattern is not anchored. Then (bird|fly) keeps four. Captured on macOS.</figcaption>
+                </figure>
+              </div>
+              <div data-os-block="windows">
+                <h3 class="os-block-title">Windows</h3>
+                <figure class="demo">
+                  <div class="demo-frame">
+                    <video muted loop playsinline preload="none"
+                           poster="/media/windows-04-regex.png"
+                           data-src="/media/windows-04-regex.mp4"
+                           aria-labelledby="tour-win04"></video>
+                  </div>
+                  <figcaption id="tour-win04" data-i18n="tour.demo.win04">winget install fire offers twenty-one candidates by prefix. ^R, then (bird|blade), keeps four. Captured on Windows.</figcaption>
+                </figure>
+              </div>
+              <div data-os-block="omarchy">
+                <h3 class="os-block-title">Omarchy</h3>
+                <figure class="demo">
+                  <div class="demo-frame">
+                    <video muted loop playsinline preload="none"
+                           poster="/media/omarchy-04-regex.png"
+                           data-src="/media/omarchy-04-regex.mp4"
+                           aria-labelledby="tour-oma04"></video>
+                  </div>
+                  <figcaption id="tour-oma04" data-i18n="tour.demo.omarchy04">The same widening, on Arch: fire by prefix, then ^R and the names carrying fire in the middle join in. (bird|fly) then keeps the firebirds and the fireflies, repositories and AUR at once. Captured on Omarchy.</figcaption>
+                </figure>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
     <section id="popup">
       <div class="wrap">
-        <span class="eyebrow" data-i18n="popup.eyebrow">The popup</span>
-        <h2 data-i18n="popup.h2">It follows your typing.</h2>
+        <h2 data-i18n="popup.h2">Suggestions as you type</h2>
         <p class="lede" data-i18n="popup.lede">
           Type a package-manager command and the frame appears on its own, narrowing
           down with every letter. Nothing to trigger, nothing to remember.
@@ -212,27 +402,23 @@
       </div>
     </section>
 
-    <section id="facade">
+    <section class="facade" id="facade">
       <div class="wrap">
-        <span class="eyebrow" data-i18n="facade.eyebrow">One syntax</span>
-        <h2 data-i18n="facade.h2">One vocabulary, every dialect.</h2>
+        <h2 data-i18n="facade.h2">One syntax for every package manager</h2>
         <p class="lede" data-i18n="facade.lede">
           <span class="mono">jg install fd</span> reaches whichever of Homebrew, winget,
           scoop or pacman knows <span class="mono">fd</span> — without you having to know
           which.
         </p>
 
-        <!-- capture : jigger render --line "jg " --cols 60 -->
+        <!-- capture : jigger render --line "jg " --cols 60 --rows 4 --color never -->
         <pre class="frame" aria-label="the twelve verbs in the popup">❯ jg
-╭──────────────────────────────────────────────────────────╮
-│❯ jigger                                     jigger 0.23.0│
-│  •  cleanup                                              │
+╭─ jigger ────────────────────────────────────────── 1/12 ─╮
+│▌ •  cleanup                                              │
 │  •  doctor                                               │
 │  •  info                                                 │
 │  •  install                                              │
-│                                                          │
-│   ⇥  insert   ↩  execute   ↓  browse   ^G  close         │
-╰──────────────────────────────────────────────────────────╯</pre>
+╰─ ⇥ insert  ↩ execute  ↓ browse  ^G close ────────────────╯</pre>
 
         <ul class="verbs">
           <li class="mono">install</li><li class="mono">uninstall</li>
@@ -338,7 +524,6 @@
 
     <section id="fonctionnement">
       <div class="wrap">
-        <span class="eyebrow" data-i18n="dia.eyebrow">How it works</span>
         <h2 data-i18n="dia.h2">Three channels, one binary.</h2>
         <p class="lede" data-i18n="dia.lede">
           jigger sits between your shell and your package managers by three separate
@@ -483,8 +668,7 @@
 
     <section id="garanties">
       <div class="wrap">
-        <span class="eyebrow" data-i18n="guar.eyebrow">What it guarantees</span>
-        <h2 data-i18n="guar.h2">It stays out of the way.</h2>
+        <h2 data-i18n="guar.h2">What stays under your control</h2>
         <ul class="grid-3">
           <li>
             <h3 data-i18n="guar.1h">Nothing slow while you type</h3>
@@ -507,8 +691,7 @@
 
     <section id="prompt">
       <div class="wrap">
-        <span class="eyebrow" data-i18n="prompt.eyebrow">In your prompt</span>
-        <h2 data-i18n="prompt.h2">A block in your prompt, if you want one.</h2>
+        <h2 data-i18n="prompt.h2">Updates in your prompt</h2>
         <p class="lede" data-i18n="prompt.lede">
           Ready-made segments for oh-my-posh and starship: your manager's version, and how
           many packages are waiting — counted apart, and never on the prompt's critical
@@ -529,8 +712,7 @@
 
     <section id="cocktails">
       <div class="wrap">
-        <span class="eyebrow" data-i18n="coc.eyebrow">Nearby</span>
-        <h2 data-i18n="coc.h2">And when you'd rather see than type.</h2>
+        <h2 data-i18n="coc.h2">A graphical alternative on macOS</h2>
         <p class="lede" data-i18n="coc.lede">
           <strong>Cocktails</strong> is the macOS app of the same family: your packages,
           their dependencies and your updates, at a glance. jigger works perfectly well
@@ -544,8 +726,7 @@
          page qui les recopie finit par les recopier fausses. -->
     <section id="install">
       <div class="wrap">
-        <span class="eyebrow" data-i18n="cta.eyebrow">Install</span>
-        <h2 data-i18n="cta.h2">Two lines, then one in your shell.</h2>
+        <h2 data-i18n="cta.h2">Install jigger</h2>
         <p class="lede" data-i18n="cta.lede">
           Homebrew on macOS and Linux, scoop on Windows, <span class="mono">go install</span>
           anywhere else. Then one <span class="mono">source</span> line in

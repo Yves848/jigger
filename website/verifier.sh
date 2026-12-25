@@ -8,7 +8,7 @@ RACINE="$(cd .. && pwd)"
 RESEAU=0
 [ "${1:-}" = "--reseau" ] && RESEAU=1
 
-# Les quatre pages du site. Tout contrôle qui lit « la page » les lit toutes.
+# Les quatre pages du site et la page 404. Tout contrôle qui lit « la page » les lit toutes.
 PAGES=(index.html parcours.html utiliser.html ssh.html 404.html)
 
 # Les systèmes que le site montre. Le sélecteur en a trois depuis qu'Omarchy s'y
@@ -242,6 +242,19 @@ for t in "${TOLEREES[@]}"; do
     else
         echec "exception déclarée mais introuvable : $t — à retirer de TOLEREES"
     fi
+done
+
+# --- 10. Ressources et commandes de l’interface ----------------------------
+for fichier in assets/crepuscule.webp assets/inter.woff2 assets/Inter-LICENSE.txt assets/icons.svg; do
+    [ -s "$fichier" ] || echec "ressource manquante : $fichier"
+done
+for p in "${PAGES[@]}"; do
+    for cible in $(grep -oE 'aria-(controls|labelledby)="[^"]+"' "$p" | cut -d'"' -f2); do
+        grep -Fq "id=\"$cible\"" "$p" || echec "$p : cible inaccessible $cible"
+    done
+    for icone in $(grep -oE '/assets/icons.svg#[a-z-]+' "$p" | cut -d'#' -f2 | sort -u); do
+        grep -Fq "id=\"$icone\"" assets/icons.svg || echec "$p : icône absente $icone"
+    done
 done
 
 if [ "$echecs" -gt 0 ]; then

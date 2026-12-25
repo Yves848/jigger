@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title data-i18n="title.tour">jigger — a guided tour, from install to daily use</title>
   <meta name="description" content="Eleven steps, in order: install jigger, wire it into your shell, and go from your first popup to the facade, the regex filter, the SSH picker and the raw commands.">
-  <meta name="theme-color" content="#1e1e2e">
+  <meta name="theme-color" content="#030612">
   <meta property="og:type" content="website">
   <meta property="og:title" content="jigger — a guided tour, from install to daily use">
   <meta property="og:description" content="Eleven steps, in order: install jigger, wire it into your shell, and go from your first popup to the facade, the regex filter, the SSH picker and the raw commands.">
@@ -17,58 +17,80 @@
   <meta name="twitter:image" content="https://jigger.yg-devworks.com/og.png">
   <link rel="canonical" href="https://jigger.yg-devworks.com/parcours.html">
   <link rel="icon" href="/jigger-icon.svg">
+  <link rel="preload" href="/assets/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
 </head>
-<body>
+<body class="guide">
   <!-- EN-TÊTE : copie exacte de celui d'index.html, hormis la classe « on ». -->
+  <a class="skip" href="#top" data-i18n="nav.skip">Skip to content</a>
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="/">jigger</a>
-      <nav aria-label="Main navigation">
-        <a href="/" data-i18n="nav.home">Home</a>
-        <a href="/parcours.html" class="on" data-i18n="nav.tour">Guided tour</a>
-        <a href="/utiliser.html" data-i18n="nav.use">Use it</a>
-        <a href="/ssh.html" data-i18n="nav.ssh">SSH</a>
-      </nav>
-      <div class="os-toggle" role="group" aria-label="Operating system">
-        <button type="button" data-os="macos" aria-pressed="true">macOS</button>
-        <button type="button" data-os="windows" aria-pressed="false">Windows</button>
-        <button type="button" data-os="omarchy" aria-pressed="false">Omarchy</button>
+      <a class="brand" href="/"><img src="/jigger-icon.svg" width="38" height="38" alt="">jigger</a>
+      <button id="burger" aria-controls="menu" aria-expanded="false" aria-label="Menu" hidden><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#menu"></use></svg><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#close"></use></svg></button>
+      <div id="menu">
+        <nav aria-label="Navigation">
+          <a href="/" data-i18n="nav.home">Overview</a>
+          <a href="/#popup" data-i18n="nav.features">Features</a>
+          <a href="/parcours.html" class="on" data-i18n="nav.tour">Guided tour</a>
+          <a href="/utiliser.html" data-i18n="nav.use">Guide</a>
+          <a href="/ssh.html" data-i18n="nav.ssh">SSH</a>
+        </nav>
+        <div class="preferences">
+          <label class="platform">
+            <span class="sr" data-i18n="nav.os">Operating system</span>
+            <select id="platform">
+              <option value="macos">macOS</option>
+              <option value="windows">Windows</option>
+              <option value="omarchy">Omarchy</option>
+            </select><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#arrow"></use></svg>
+          </label>
+          <div class="lang-toggle" role="group" aria-labelledby="language">
+            <span class="sr" id="language" data-i18n="nav.language">Language</span>
+            <button type="button" data-lang="en" aria-pressed="true" lang="en" aria-label="English">EN</button>
+            <button type="button" data-lang="fr" aria-pressed="false" lang="fr" aria-label="Français">FR</button>
+          </div>
+        </div>
       </div>
-      <div class="lang-toggle" role="group" aria-label="Language">
-        <button type="button" data-lang="en" aria-pressed="true">EN</button>
-        <button type="button" data-lang="fr" aria-pressed="false">FR</button>
-      </div>
+      <a class="btn primary download" href="/utiliser.html#telecharger"><span data-i18n="hero.download">Download</span><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#download"></use></svg></a>
     </div>
   </header>
 
   <main id="top">
     <section class="page-head">
       <div class="wrap">
-        <p class="eyebrow" data-i18n="tour.eyebrow">Guided tour</p>
-        <h1 data-i18n="tour.h1">From nothing installed, to fluent.</h1>
-        <p class="lede" data-i18n="tour.lede">Eleven steps, in order, each one building on the last. Steps 1 to 3 install jigger and wire it in; from step 4 on, nothing is ever installed again — you type, and you watch. Every command below follows the system you pick in the header, and the recordings are what actually happens, not mock-ups.</p>
-        <p class="note" data-i18n="tour.note">The two ways in are both here. <strong>You keep your own commands</strong> — <span class="mono">brew</span>, <span class="mono">winget</span>, <span class="mono">pacman</span> — and the popup appears over them, uninvited (steps 4 to 7). Or you use <strong>one syntax for all of them</strong>, <span class="mono">jg</span> (steps 8 and 9). Neither replaces the other, and step 11 shows the binary answering with no shell at all.</p>
+        <h1 data-i18n="tour.h1">Guided tour</h1>
+        <p class="lede" data-i18n="tour.lede">Eleven steps from installation to your first package and SSH completions.</p>
       </div>
     </section>
-
-    <!-- Rappel du système choisi : le sélecteur de l'en-tête défile, celui-ci
-         reste sous les yeux pendant qu'on lit des commandes. -->
-    <div class="os-sticky">
-      <div class="wrap">
-        <span data-i18n="tour.showing">Following the steps for</span>
-        <span class="os-name" data-os-block="macos">macOS</span>
-        <span class="os-name" data-os-block="windows">Windows</span>
-        <span class="os-name" data-os-block="omarchy">Omarchy</span>
-      </div>
-    </div>
-
+    <div class="reader wrap">
+      <aside>
+        <nav class="toc" aria-labelledby="contents">
+          <strong id="contents" data-i18n="toc.title">On this page</strong>
+          <a href="#etape-1" data-i18n="tour.toc0">Installation</a>
+          <a href="#etape-2" data-i18n="tour.toc1">Shell setup</a>
+          <a href="#etape-3" data-i18n="tour.toc2">Check the setup</a>
+          <a href="#etape-4" data-i18n="tour.toc3">Native commands</a>
+          <a href="#etape-5" data-i18n="tour.toc4">Insert a name</a>
+          <a href="#etape-6" data-i18n="tour.toc5">Regular expressions</a>
+          <a href="#etape-7" data-i18n="tour.toc6">Run a command</a>
+          <a href="#etape-8" data-i18n="tour.toc7">The jg shortcut</a>
+          <a href="#etape-9" data-i18n="tour.toc8">Other verbs</a>
+          <a href="#etape-10" data-i18n="tour.toc9">SSH hosts</a>
+          <a href="#etape-11" data-i18n="tour.toc10">Using the binary</a>
+          <a href="#apres" data-i18n="tour.toc11">Next steps</a>
+        </nav>
+      </aside>
+      <article>
     <!-- Étape 1 ---------------------------------------------------------- -->
     <section id="etape-1">
       <div class="wrap">
-        <p class="eyebrow">1</p>
-        <h2 data-i18n="tour.s1.h2">Install the binary.</h2>
+        <h2><span class="number">1. </span><span data-i18n="tour.s1.h2">Install the binary.</span></h2>
+        <div class="os-toggle" role="group" aria-label="Plateforme / Platform">
+          <button data-os="macos">macOS</button>
+          <button data-os="windows">Windows</button>
+          <button data-os="omarchy">Omarchy</button>
+        </div>
         <p data-i18n="tour.s1.lede">One command on macOS and Windows, where the project publishes a package. On Arch there is none, so Go builds it — jigger has no runtime dependency beyond the managers themselves, and the compiled binary is the whole of it.</p>
 
         <div data-os-block="macos">
@@ -97,8 +119,7 @@
     <!-- Étape 2 ---------------------------------------------------------- -->
     <section id="etape-2">
       <div class="wrap">
-        <p class="eyebrow">2</p>
-        <h2 data-i18n="tour.s2.h2">Wire it into your shell.</h2>
+        <h2><span class="number">2. </span><span data-i18n="tour.s2.h2">Wire it into your shell.</span></h2>
         <p data-i18n="tour.s2.lede">The binary alone completes nothing. What draws the popup and watches your typing is a shell plugin, and it has to be loaded by your shell — once, in your startup file.</p>
 
         <div data-os-block="macos">
@@ -126,8 +147,7 @@
     <!-- Étape 3 ---------------------------------------------------------- -->
     <section id="etape-3">
       <div class="wrap">
-        <p class="eyebrow">3</p>
-        <h2 data-i18n="tour.s3.h2">Check it took.</h2>
+        <h2><span class="number">3. </span><span data-i18n="tour.s3.h2">Check the installation.</span></h2>
         <p data-i18n="tour.s3.lede">The version first, then who answers. An old binary shadowing a newer install in the <span class="mono">PATH</span> is the most painful failure to diagnose, and one line settles it.</p>
 
         <div data-os-block="macos">
@@ -155,8 +175,7 @@
     <!-- Étape 4 ---------------------------------------------------------- -->
     <section id="etape-4">
       <div class="wrap">
-        <p class="eyebrow">4</p>
-        <h2 data-i18n="tour.s4.h2">Your own command, intercepted.</h2>
+        <h2><span class="number">4. </span><span data-i18n="tour.s4.h2">Your own command, intercepted.</span></h2>
         <p class="lede" data-i18n="tour.s4.lede">This is the moment worth understanding. You do <strong>not</strong> learn a new command: you type the one you already typed, and the frame appears under your prompt on its own, narrowing with every letter. Nothing to trigger, nothing to remember — and if you ignore it, your line runs exactly as it always did.</p>
         <p data-i18n="tour.s4.try">Open a fresh shell and type the line below <strong>without pressing Enter</strong>.</p>
 
@@ -204,8 +223,7 @@
     <!-- Étape 5 ---------------------------------------------------------- -->
     <section id="etape-5">
       <div class="wrap">
-        <p class="eyebrow">5</p>
-        <h2 data-i18n="tour.s5.h2">Choose, and insert.</h2>
+        <h2><span class="number">5. </span><span data-i18n="tour.s5.h2">Choose, and insert.</span></h2>
         <p data-i18n="tour.s5.lede">Five keys, and they are the same everywhere — whichever manager is answering, and on all three systems.</p>
         <ul class="keys">
           <li><kbd>⇥</kbd> <span data-i18n="tour.k1">inserts the current candidate</span></li>
@@ -221,8 +239,7 @@
     <!-- Étape 6 ---------------------------------------------------------- -->
     <section id="etape-6">
       <div class="wrap">
-        <p class="eyebrow">6</p>
-        <h2 data-i18n="tour.s6.h2">Filter harder: <kbd>^R</kbd>.</h2>
+        <h2><span class="number">6. </span><span data-i18n="tour.s6.h2">Filter harder: <kbd>^R</kbd>.</span></h2>
         <p data-i18n="tour.s6.lede">Prefix matching runs out when you don't know how the name starts. <kbd>^R</kbd> switches the filter — and only the filter: the line, the frame and the keys don't move, and the title says which mode is on.</p>
         <p class="note" data-i18n="tour.s6.how">Watch the list <em>grow</em> at the moment of the switch: the pattern is not anchored, so it matches anywhere in a name. Then the alternation cuts it down to four — something no prefix search can express. A pattern that doesn't compile matches nothing, and the frame says so rather than spilling the whole catalogue.</p>
 
@@ -270,8 +287,7 @@
     <!-- Étape 7 ---------------------------------------------------------- -->
     <section id="etape-7">
       <div class="wrap">
-        <p class="eyebrow">7</p>
-        <h2 data-i18n="tour.s7.h2">Complete, then run — for real.</h2>
+        <h2><span class="number">7. </span><span data-i18n="tour.s7.h2">Complete, then run — for real.</span></h2>
         <p data-i18n="tour.s7.lede"><kbd>⏎</kbd> completes the last part <strong>and</strong> launches the line, in a single keystroke. From that point on jigger does nothing at all: what scrolls past is the manager's own output, relayed as is — progress bars, prompts and elevation included.</p>
 
         <div data-os-block="macos">
@@ -302,8 +318,7 @@
     <!-- Étape 8 ---------------------------------------------------------- -->
     <section id="etape-8">
       <div class="wrap">
-        <p class="eyebrow">8</p>
-        <h2 data-i18n="tour.s8.h2">The other way in: one syntax, <span class="mono">jg</span>.</h2>
+        <h2><span class="number">8. </span><span data-i18n="tour.s8.h2">The other way in: one syntax, <span class="mono">jg</span>.</span></h2>
         <p class="lede" data-i18n="tour.s8.lede">Everything so far kept your manager's own words. <span class="mono">jg</span> speaks a single language for all of them: <span class="mono">jg install fd</span> reaches whichever manager knows <span class="mono">fd</span>, without you having to know which one. The facade only adds — <span class="mono">brew install fd</span> keeps working exactly as before, popup included.</p>
         <p class="note" data-i18n="tour.s8.route">When several managers know the same name, jigger <strong>never</strong> chooses for you: the picker opens and you decide. When none does, it says so, with the closest neighbours.</p>
 
@@ -351,8 +366,7 @@
     <!-- Étape 9 ---------------------------------------------------------- -->
     <section id="etape-9">
       <div class="wrap">
-        <p class="eyebrow">9</p>
-        <h2 data-i18n="tour.s9.h2">Same gesture, other verbs.</h2>
+        <h2><span class="number">9. </span><span data-i18n="tour.s9.h2">Same gesture, other verbs.</span></h2>
         <p data-i18n="tour.s9.lede">Nothing here is specific to installing. <span class="mono">upgrade</span>, <span class="mono">search</span>, <span class="mono">list</span> and <span class="mono">outdated</span> are completed and run the same way — twelve verbs in all, each translated into what your manager actually expects.</p>
 
         <div data-os-block="macos">
@@ -383,8 +397,7 @@
     <!-- Étape 10 --------------------------------------------------------- -->
     <section id="etape-10">
       <div class="wrap">
-        <p class="eyebrow">10</p>
-        <h2 data-i18n="tour.s10.h2">Not only package managers.</h2>
+        <h2><span class="number">10. </span><span data-i18n="tour.s10.h2">Not only package managers.</span></h2>
         <p data-i18n="tour.s10.lede">Type <span class="mono">ssh</span> and a space: the popup offers the hosts of your <span class="mono">~/.ssh/config</span>, each with its <span class="mono">HostName</span> alongside. Same frame, same keys — only the catalogue changed. jigger never opens the connection; it completes the line you will run yourself.</p>
 
         <div data-os-block="macos">
@@ -433,8 +446,7 @@
     <!-- Étape 11 --------------------------------------------------------- -->
     <section id="etape-11">
       <div class="wrap">
-        <p class="eyebrow">11</p>
-        <h2 data-i18n="tour.s11.h2">Without the popup: calling <span class="mono">jigger</span> yourself.</h2>
+        <h2><span class="number">11. </span><span data-i18n="tour.s11.h2">Without the popup: calling <span class="mono">jigger</span> yourself.</span></h2>
         <p class="lede" data-i18n="tour.s11.lede">The plugin is only a client. Every subcommand works on its own — which is the clearest way to see what is happening when something looks wrong, and the only way when there is no interactive shell at all: a script, a cron, a CI.</p>
         <pre class="cmd"><code data-verifier="install">jigger complete "brew install fire"</code></pre>
         <p class="note" data-i18n="tour.s11.complete">The candidates, one per line — exactly what the popup would have drawn.</p>
@@ -456,6 +468,7 @@
     <section id="apres">
       <div class="wrap">
         <aside class="encart">
+          <p class="note" data-i18n="tour.note">The two ways in are both here. <strong>You keep your own commands</strong> — <span class="mono">brew</span>, <span class="mono">winget</span>, <span class="mono">pacman</span> — and the popup appears over them, uninvited (steps 4 to 7). Or you use <strong>one syntax for all of them</strong>, <span class="mono">jg</span> (steps 8 and 9). Neither replaces the other, and step 11 shows the binary answering with no shell at all.</p>
           <h2 data-i18n="tour.end.h2">That's the whole of it.</h2>
           <p data-i18n="tour.end.p">Eleven steps, and nothing left to learn: from here you type what you were already typing, and the frame keeps up. What remains is detail — the twelve verbs and their translations, the settings, the pitfalls of a PowerShell profile that takes <kbd>^R</kbd> back.</p>
           <p class="foot-links">
@@ -466,6 +479,8 @@
         </aside>
       </div>
     </section>
+      </article>
+    </div>
   </main>
 
   <footer class="site-footer">
