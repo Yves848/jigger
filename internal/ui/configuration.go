@@ -76,6 +76,10 @@ type Configuration struct {
 	largeur  int
 	quitting bool
 
+	// colProv est la largeur de la colonne de provenance, fixée à la création : la calculer
+	// à chaque rendu ferait bouger les descriptions au premier « r ».
+	colProv int
+
 	// Modifs porte les valeurs changées, prêtes à être écrites. Retraits porte les clés
 	// remises à leur défaut, donc à supprimer du fichier.
 	Modifs   map[string]string
@@ -125,8 +129,14 @@ func NouvelleConfiguration(groupes []GroupeConfig) Configuration {
 		largeur: 100,
 		Modifs:  map[string]string{},
 	}
+	// Les deux provenances qu'un geste peut poser comptent même si aucune ligne ne les
+	// porte encore.
+	for _, prov := range []string{i18n.T("cfg.from_default"), i18n.T("cfg.from_file")} {
+		c.colProv = max(c.colProv, largeurProv(prov))
+	}
 	for g, gr := range groupes {
 		for l, li := range gr.Lignes {
+			c.colProv = max(c.colProv, largeurProv(li.Provenance))
 			if !li.Fige {
 				c.plates = append(c.plates, indexLigne{g, l})
 			}
@@ -150,6 +160,9 @@ func (c Configuration) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		c.largeur = msg.Width
+		if c.edition && !c.choix {
+			c.dimensionnerChamp()
+		}
 		return c, nil
 
 	case tea.KeyMsg:
@@ -209,6 +222,7 @@ func (c Configuration) naviguer(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		c.choix = false
 		c.input.SetValue(brut(li.Valeur))
 		c.input.CursorEnd()
+		c.dimensionnerChamp()
 		c.input.Focus()
 		return c, textinput.Blink
 
@@ -480,13 +494,46 @@ func (c Configuration) View() string {
 	return b.String()
 }
 
-// Largeurs des trois premières colonnes. Fixes, donc les valeurs et les provenances
-// s'alignent d'un groupe à l'autre — c'est ce qui fait lire le bloc comme un tableau.
+// Largeurs des colonnes, espace de séparation compris. Communes à tous les groupes, donc
+// les valeurs et les provenances s'alignent d'un groupe à l'autre — c'est ce qui fait lire
+// le bloc comme un tableau. colValeur est un minimum (cf. colonneValeur) ; la provenance a
+// la largeur de la plus longue (cf. Configuration.colProv) — « [environnement] » débordait
+// d'une colonne taillée pour « [défaut] ».
 const (
 	colNom    = 24
 	colValeur = 22
-	colProv   = 12
+	ecart     = 2 // ce qui sépare toujours deux colonnes
 )
+
+func largeurProv(prov string) int { return lipgloss.Width("["+prov+"]") + ecart }
+
+// colonneValeur donne la largeur de la colonne des valeurs : celle de la plus longue, dans
+// la limite de ce que les descriptions laissent libre. Une valeur longue ne se tronque donc
+// que faute de place, et jamais au prix de sa provenance ou de sa description.
+func (c Configuration) colonneValeur() int {
+	voulue, desc := colValeur, 0
+	for _, gr := range c.groupes {
+		for _, li := range gr.Lignes {
+			if li.Description == "" {
+				continue // sans rien à sa droite, elle a la place qu'elle veut (cf. ligne)
+			}
+			voulue = max(voulue, lipgloss.Width(valeurAffichee(li))+ecart)
+			desc = max(desc, lipgloss.Width(li.Description))
+		}
+	}
+	if c.largeur > 0 {
+		voulue = min(voulue, c.largeur-colNom-c.colProv-desc)
+	}
+	return max(voulue, colValeur)
+}
+
+// dimensionnerChamp borne le champ de saisie à sa colonne : au-delà, il défile. Sans
+// borne, il afficherait toute la valeur et pousserait le curseur hors de l'écran.
+func (c *Configuration) dimensionnerChamp() {
+	c.input.Width = c.colonneValeur() - ecart - 1 // le curseur occupe une colonne de plus
+	// Le champ ne recalcule son défilement que lorsque le curseur bouge.
+	c.input.SetCursor(c.input.Position())
+}
 
 // largeurUtile donne la largeur COMMUNE à toutes les lignes.
 //
@@ -494,22 +541,29 @@ const (
 // calage, le fond de chaque ligne s'arrête où finit son texte, et le bloc a des bords
 // droits en dents de scie. C'est ce qui donnait à l'écran son aspect inachevé.
 func (c Configuration) largeurUtile() int {
-	max := 0
+	utile := 0
+	val := c.colonneValeur()
 	for _, gr := range c.groupes {
-		if l := lipgloss.Width(gr.Titre); l > max {
-			max = l
-		}
+		utile = max(utile, lipgloss.Width(gr.Titre))
 		for _, li := range gr.Lignes {
-			if l := colNom + colValeur + colProv + lipgloss.Width(li.Description); l > max {
-				max = l
+			v := val
+			if li.Description == "" {
+				v = max(v, lipgloss.Width(valeurAffichee(li))+ecart)
 			}
+			utile = max(utile, colNom+v+c.colProv+lipgloss.Width(li.Description))
 		}
 	}
 	// Le terminal a le dernier mot : déborder replierait chaque ligne en deux.
-	if c.largeur > 0 && max > c.largeur {
-		max = c.largeur
+	if c.largeur > 0 {
+		utile = min(utile, c.largeur)
 	}
-	return max
+	return utile
+}
+
+// cellule rend un texte dans sa colonne : tronqué à `limite`, calé à `largeur`, et toujours
+// suivi de l'écart qui le sépare de la colonne suivante.
+func cellule(s string, largeur, limite int) string {
+	return caler(tronquer(s, limite-ecart)+strings.Repeat(" ", ecart), largeur)
 }
 
 // caler complète s jusqu'à n colonnes.
@@ -580,34 +634,43 @@ func (c Configuration) panneauAide(li LigneConfig, largeur int) []string {
 }
 
 func (c Configuration) ligne(li LigneConfig, courante bool, largeur int) string {
-	valeur := valeurAffichee(li)
+	colVal := c.colonneValeur()
+	limite := colVal
+	if li.Description == "" {
+		// Rien à protéger à droite que la provenance. Les lignes figées sont dans ce cas,
+		// et comme elles ne s'éditent pas, rien ne montrerait la fin de leur valeur.
+		limite = max(colVal, largeur-colNom-c.colProv)
+	}
+	val := cellule(valeurAffichee(li), colVal, limite)
 	if courante && c.edition {
 		if c.choix {
 			// Les chevrons disent « ça se parcourt » là où un champ dirait « ça se tape ».
-			valeur = "‹ " + affiche(choixA(li.Choix, c.idxChoix, brut(li.Valeur))) + " ›"
+			val = cellule("‹ "+affiche(choixA(li.Choix, c.idxChoix, brut(li.Valeur)))+" ›", colVal, limite)
 		} else {
-			valeur = c.input.View()
+			// Le champ se borne lui-même à la colonne (cf. dimensionnerChamp) : il porte des
+			// séquences ANSI, que tronquer couperait.
+			val = caler(c.input.View(), colVal)
 		}
 	}
 
-	nom := caler("  "+li.Env, colNom)
-	val := caler(valeur, colValeur)
-	prov := caler("["+li.Provenance+"]", colProv)
-	desc := li.Description
-
-	// La ligne courante et les lignes figées se rendent d'un seul tenant : un fond découpé
-	// en segments de couleurs différentes se lirait comme trois cellules côte à côte, pas
-	// comme une ligne choisie.
+	nom := cellule("  "+li.Env, colNom, colNom)
+	prov := caler("["+li.Provenance+"]", c.colProv)
 	// tronquer AVANT de caler, sans quoi une description plus longue que la place restante
 	// déborde la largeur commune et ramène les bords en dents de scie qu'on vient de
 	// supprimer — caler complète, il ne raccourcit pas. C'est le test de largeur qui l'a
 	// montré, pas la relecture.
+	reste := max(0, largeur-lipgloss.Width(nom+val+prov))
+	desc := caler(tronquer(li.Description, reste), reste)
+
+	// La ligne courante et les lignes figées se rendent d'un seul tenant : un fond découpé
+	// en segments de couleurs différentes se lirait comme trois cellules côte à côte, pas
+	// comme une ligne choisie.
 	if li.Fige {
-		return base.Foreground(muted).Render(caler(tronquer(nom+val+prov+desc, largeur), largeur))
+		return base.Foreground(muted).Render(clip(nom+val+prov+desc, largeur))
 	}
 	if courante {
 		// Sans largeur fixe dans le style : ici, c'est l'écran qui donne la largeur.
-		return configSelStyle.Render(caler(tronquer(nom+val+prov+desc, largeur), largeur))
+		return configSelStyle.Render(clip(nom+val+prov+desc, largeur))
 	}
 
 	// Hors sélection, les trois colonnes n'ont pas le même poids. Le nom et la valeur
@@ -619,13 +682,7 @@ func (c Configuration) ligne(li LigneConfig, courante bool, largeur int) string 
 	if !li.ParDefaut {
 		styleProv = base.Foreground(accent)
 	}
-	reste := largeur - colNom - colValeur - colProv
-	if reste < 0 {
-		reste = 0
-	}
-	return nameStyle.Render(nom+val) +
-		styleProv.Render(prov) +
-		hintStyle.Render(caler(tronquer(desc, reste), reste))
+	return clip(nameStyle.Render(nom+val)+styleProv.Render(prov)+hintStyle.Render(desc), largeur)
 }
 
 func (c Configuration) pied() string {
@@ -667,10 +724,34 @@ func (c Configuration) pied() string {
 			Key{"q", i18n.T("cfg.quit_save")},
 		)
 	}
-	var parts []string
+
+	// Le pied se replie entre deux touches plutôt que de se couper : Bubble Tea tronque en
+	// silence une ligne plus large que le terminal, et c'est la touche qui enregistre —
+	// la dernière — qui disparaissait.
+	const separateur = "   "
+	var lignes []string
+	var ligne string
 	for _, k := range keys {
-		parts = append(parts, keyStyle.Render(k.Key)+hintStyle.Render(" "+k.Label))
+		touche := keyStyle.Render(k.Key) + hintStyle.Render(" "+k.Label)
+		suite := touche
+		if ligne != "" {
+			suite = ligne + hintStyle.Render(separateur) + touche
+		}
+		if ligne != "" && c.largeur > 0 && lipgloss.Width(suite) > c.largeur {
+			lignes = append(lignes, ligne)
+			suite = touche
+		}
+		ligne = suite
 	}
-	return lipgloss.NewStyle().Background(panelBg).
-		Render(strings.Join(parts, hintStyle.Render("   ")))
+	lignes = append(lignes, ligne)
+
+	// Replié, il se cale comme le reste de l'écran : deux lignes de longueurs différentes
+	// laisseraient un bord droit en escalier.
+	if len(lignes) > 1 {
+		l := c.largeurUtile()
+		for i, s := range lignes {
+			lignes[i] = s + hintStyle.Render(strings.Repeat(" ", max(0, l-lipgloss.Width(s))))
+		}
+	}
+	return strings.Join(lignes, "\n")
 }
