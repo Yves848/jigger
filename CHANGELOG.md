@@ -21,6 +21,8 @@ lives in the git history.
   redoes what it had set up from the defaults: keys, watched commands, language, prompt
   block. A key the file does not want goes back to what it did before. That first line has to
   start with a command jigger watches by default, or with one from `JIGGER_COMMANDS`. (#207)
+- **`jg outdated` lists the scoop applications by name**, in the same order on each run. The
+  order used to be random, so two runs could not be compared with `diff`. (#227)
 
 ## [v0.23.0] — 2026-12-24
 
