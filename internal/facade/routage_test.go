@@ -454,3 +454,29 @@ func TestRoutageProtegeIdentifiantWingetAvecEspace(t *testing.T) {
 		t.Fatalf("args = %v, attendu [\"Canon IJ Scan Utility\"] en un seul élément, sans guillemets", cibles[0].Args)
 	}
 }
+
+// Sans nom, winget recevait `install --id --exact` : une option sans sa valeur (#226). La
+// ligne est refusée avant que quiconque n'agisse, scoop compris.
+func TestRoutageRefuseUnVerbeSansLeNomQuIlExige(t *testing.T) {
+	t.Setenv("JIGGER_LANG", "fr")
+	i18n.Recharger()
+	t.Cleanup(i18n.Recharger)
+	for _, v := range []pm.Verb{"install", "uninstall", "info", "pin", "unpin"} {
+		for _, args := range [][]string{nil, {"--silent"}} {
+			cibles, _, err := Router(v, args, "", nil, deuxGestionnaires(), nil)
+			if err == nil || len(cibles) != 0 {
+				t.Errorf("%s %v : cibles = %v, attendu un refus", v, args, cibles)
+				continue
+			}
+			for _, mot := range []string{"winget", "jg " + string(v) + " <paquet>"} {
+				if !strings.Contains(err.Error(), mot) {
+					t.Errorf("%s %v : %q ne dit pas %q", v, args, err, mot)
+				}
+			}
+		}
+	}
+	// scoop seul reçoit la ligne telle quelle et répond lui-même.
+	if cibles, _, err := Router("install", nil, "scoop", nil, deuxGestionnaires(), nil); err != nil || len(cibles) != 1 {
+		t.Errorf("scoop seul : cibles = %v, err = %v", cibles, err)
+	}
+}

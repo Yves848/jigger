@@ -88,6 +88,18 @@ func (b Binding) Argv(args []string) [][]string {
 	return lignes
 }
 
+// ExigeNom dit si la liaison n'a pas de sens sans nom de paquet : son MarqueurUn est la
+// valeur d'une option (`--id {arg}`), et le retirer laisserait l'option orpheline. Seul
+// (`upgrade {arg}`), il se retire sans dommage.
+func (b Binding) ExigeNom() bool {
+	for i, mot := range b.Native {
+		if mot == MarqueurUn && i > 0 && strings.HasPrefix(b.Native[i-1], "-") {
+			return true
+		}
+	}
+	return false
+}
+
 // developper remplace les marqueurs par les arguments. MarqueurTous s'étale en autant
 // d'éléments qu'il y a d'arguments ; MarqueurUn prend le premier.
 func developper(gabarit, args []string) []string {

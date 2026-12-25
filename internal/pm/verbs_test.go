@@ -90,3 +90,23 @@ func TestNomNatif(t *testing.T) {
 		t.Errorf("NomNatif d'une liaison calculée = %q, attendu vide", got)
 	}
 }
+
+// Retirer « {arg} » n'est sans danger que s'il est seul : derrière une option, il laisse
+// `--id` sans valeur (#226). Un plugin qui déclare « upgrade {arg} » garde, lui, un
+// `upgrade` valide sans nom.
+func TestExigeNom(t *testing.T) {
+	for _, c := range []struct {
+		native  []string
+		attendu bool
+	}{
+		{[]string{"install", "--id", MarqueurUn, "--exact"}, true},
+		{[]string{"upgrade", MarqueurUn}, false},
+		{[]string{"upgrade", "--silent", MarqueurTous}, false},
+		{[]string{"list", "--upgrade-available"}, false},
+		{nil, false},
+	} {
+		if got := (Binding{Native: c.native}).ExigeNom(); got != c.attendu {
+			t.Errorf("%v : ExigeNom = %v, attendu %v", c.native, got, c.attendu)
+		}
+	}
+}

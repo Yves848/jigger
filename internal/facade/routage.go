@@ -100,7 +100,15 @@ func Router(v pm.Verb, args []string, forcePM string, resolu map[string]string, 
 	// refusera lui-même s'il exige un nom (`brew install --cask` : « This command
 	// requires at least 1 formula or cask argument »). Construire zéro cible ici rendrait
 	// un verbe mutant silencieusement no-op (tâche « install --cask »).
+	//
+	// Sauf si l'un d'eux exige un nom (winget, `--id {arg}`) : la ligne est refusée avant que
+	// quiconque n'agisse, plutôt qu'arrêtée à mi-chemin sur une commande amputée (#226).
 	if pool == pm.PoolAucun || len(noms) == 0 {
+		for _, m := range capables {
+			if b, ok := m.(pm.Bindings); ok && len(noms) == 0 && b.Verbs()[v].ExigeNom() {
+				return nil, nil, errors.New(i18n.Tf("facade.name_required", v, m.Cmd(), v))
+			}
+		}
 		cibles := make([]Cible, 0, len(capables))
 		for _, m := range capables {
 			cibles = append(cibles, Cible{Mgr: m, Args: args})
